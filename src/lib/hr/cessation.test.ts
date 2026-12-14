@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   CESSATION_REASONS,
   ceaseEmployee,
+  cessationsOf,
   isRehire,
   rehireEmployee,
 } from "@/lib/hr/cessation";
@@ -77,6 +78,23 @@ test("rehireEmployee reactiva con fecha nueva y limpia el fin de contrato", () =
   assert.equal(patch.endDate, null);
   // No borra el histórico.
   assert.equal(patch.cessations, undefined);
+});
+
+test("rehireEmployee reinicia los días gozados del vínculo anterior", () => {
+  const cesado = emp({ status: "cesado", endDate: "2026-06-30", vacationHistory: 12 });
+  assert.equal(rehireEmployee(cesado, { hireDate: "2026-08-01" }).vacationHistory, 0);
+});
+
+test("ceaseEmployee guarda el ingreso del periodo que termina", () => {
+  const original = emp({ hireDate: "2025-03-01" });
+  const cesado = { ...original, ...ceaseEmployee(original, { endDate: "2026-06-30" }) };
+  assert.equal(cessationsOf(cesado).at(-1)?.hireDate, "2025-03-01");
+
+  // Tras reincorporar, hireDate apunta al periodo nuevo y el cese conserva el
+  // ingreso anterior para poder recalcular su liquidación.
+  const reincorporado = { ...cesado, ...rehireEmployee(cesado, { hireDate: "2026-08-01" }) };
+  assert.equal(reincorporado.hireDate, "2026-08-01");
+  assert.equal(cessationsOf(reincorporado).at(-1)?.hireDate, "2025-03-01");
 });
 
 test("isRehire detecta colaboradores con ceses previos", () => {

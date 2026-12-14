@@ -24,7 +24,14 @@ import { gratuityBonusRate } from "@/lib/hr/regime";
 import { healthForDate } from "@/lib/hr/health";
 import { rmvForDate } from "@/lib/hr/rmv";
 import { salaryForDate } from "@/lib/hr/salary";
-import type { Company, Employee, Regime, TimeRequest } from "@/lib/hr/types";
+import type {
+  Company,
+  Employee,
+  LiquidationConcept,
+  LiquidationPayment,
+  Regime,
+  TimeRequest,
+} from "@/lib/hr/types";
 
 export type LiquidationItem = {
   code: string;
@@ -119,12 +126,14 @@ export function liquidationOf(
   asOf: string = (emp.endDate ?? todayIso()).slice(0, 10),
 ): Liquidation {
   const regime = effectiveRegime(company, emp);
-  const empAt = { ...emp, endDate: asOf, status: "cesado" as const };
+  // El cálculo referencial muestra el importe completo aunque el pago ya esté
+  // registrado: es el sustento de lo cancelado. Los pagos se listan aparte.
+  const empAt = { ...emp, endDate: asOf, status: "cesado" as const, liquidations: undefined };
 
   const cts = ctsSemester(empAt, company, ctsPeriodFor(asOf).year, ctsPeriodFor(asOf).which);
   const gratPeriod = gratuityPeriodFor(asOf);
   const { grat, bonif } = gratuityAmount(empAt, company, gratPeriod.year, gratPeriod.which);
-  const vac = vacationLiquidation(emp, requests, asOf, company);
+  const vac = vacationLiquidation(empAt, requests, asOf, company);
 
   // La remuneración computable usa el sueldo y la RMV vigentes a la fecha de cese.
   const af = emp.familyAllowance ? rmvForDate(asOf) * 0.1 : 0;
@@ -173,4 +182,25 @@ export function liquidationOf(
   pushRef("GRA-REF", `Gratificación pagada (${gratLabel})`, "Pago ya realizado en el semestre anterior", gratPrev.grat + gratPrev.bonif);
 
   return { asOf, regime, cts, gratificacion: grat, bonificacion: bonif, vacaciones, total, items, reference };
+}
+
+/**
+ * Registro del pago de la liquidación al cese.
+ *
+ * Devuelve el `LiquidationPayment` listo para guardar en la ficha del
+ * colaborador. Con ese registro, los beneficios devengados del cese dejan de
+ * calcularse (ver `benefits-paid.ts`).
+ */
+export function liquidationPaymentOf(
+  liq: Liquidation,
+  input: { paidAt?: string; note?: string; concepts?: LiquidationConcept[] } = {},
+): LiquidationPayment {
+  const note = input.note?.trim();
+  return {
+    asOf: liq.asOf.slice(0, 10),
+    amount: liq.total,
+    paidAt: (input.paidAt ?? todayIso()).slice(0, 10),
+    concepts: input.concepts ?? ["cts", "gratificacion", "vacaciones"],
+    ...(note ? { note } : {}),
+  };
 }

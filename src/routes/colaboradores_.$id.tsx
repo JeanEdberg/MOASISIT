@@ -8,6 +8,7 @@ import { Shell } from "@/components/shell";
 import { Badge, Button, Modal } from "@/components/ui";
 import { canSeeMoney, isCompanyAdmin, visibleEmployees } from "@/lib/hr/access";
 import { payslipFor, vacationBalance, vacationEarned, vacationPending, vacationTaken } from "@/lib/hr/calc";
+import { ceaseEmployee } from "@/lib/hr/cessation";
 import { sortedHealthHistory } from "@/lib/hr/health";
 import { occupationName } from "@/lib/hr/occupations";
 import { sortedSalaryHistory } from "@/lib/hr/salary";
@@ -142,8 +143,10 @@ function FichaPage() {
               <Button
                 tone="danger"
                 onClick={() => {
-                  updateEmployee(emp.id, { status: "cesado", endDate: todayIso() });
-                  toast.success("Marcado como cesado");
+                  if (!confirm(`¿Registrar el cese de ${fullName(emp)}? Se bloqueará su acceso.`))
+                    return;
+                  updateEmployee(emp.id, ceaseEmployee(emp, { endDate: todayIso() }));
+                  toast.success("Cese registrado. El acceso quedó bloqueado.");
                 }}
               >
                 Registrar cese

@@ -5,9 +5,23 @@ import { isCompanyAdmin, visibleAttachmentKinds } from "@/lib/hr/access";
 import { ATTACHMENT_LABEL, isPdfDataUrl, missingAttachments, readAttachmentFile } from "@/lib/hr/attachment";
 import { CESSATION_REASONS, ceaseEmployee, cessationsOf, rehireEmployee } from "@/lib/hr/cessation";
 import { todayIso, pen, periodLabel, currentPeriod, shortDate } from "@/lib/hr/format";
-import { liquidationOf } from "@/lib/hr/liquidacion";
+import { liquidationPaymentsOf } from "@/lib/hr/benefits-paid";
+import { liquidationOf, liquidationPaymentOf } from "@/lib/hr/liquidacion";
 import { addPayslipFile, isValidPeriod, payslipFilesOf, removePayslipFile } from "@/lib/hr/payslip-files";
-import type { AttachmentKind, Company, Employee, TimeRequest, Viewer } from "@/lib/hr/types";
+import type {
+  AttachmentKind,
+  Company,
+  Employee,
+  LiquidationConcept,
+  TimeRequest,
+  Viewer,
+} from "@/lib/hr/types";
+
+const CONCEPT_LABEL: Record<LiquidationConcept, string> = {
+  cts: "CTS",
+  gratificacion: "Gratificación",
+  vacaciones: "Vacaciones",
+};
 
 /**
  * Documentos del colaborador: T-Registro de alta/baja, contrato firmado y
@@ -125,8 +139,22 @@ export function EmployeeDocuments({
   const order = admin ? ADMIN_ORDER : ADMIN_ORDER.filter((k) => allowed.includes(k));
   const missing = admin ? missingAttachments(emp) : [];
   const cessations = cessationsOf(emp);
-  const showLiquidation = admin && emp.status === "cesado";
-  const liquidation = showLiquidation ? liquidationOf(emp, company, requests) : null;
+  const liquidationPayments = liquidationPaymentsOf(emp);
+  // La liquidación corresponde al último cese. Tras una reincorporación la ficha
+  // vuelve a estar activa, pero se sigue mostrando (con el ingreso de ese periodo,
+  // no el del periodo nuevo) para poder pagarla o consultar su constancia.
+  const lastCessation = cessations.at(-1);
+  const liquidationEmployee = lastCessation
+    ? emp.status === "cesado"
+      ? emp
+      : { ...emp, hireDate: lastCessation.hireDate ?? emp.hireDate, endDate: lastCessation.endDate }
+    : null;
+  const liquidation = admin && liquidationEmployee ? liquidationOf(liquidationEmployee, company, requests) : null;
+  const liquidationPaid =
+    liquidation !== null &&
+    liquidationPayments.some((p) => p.asOf.slice(0, 10) >= liquidation.asOf.slice(0, 10));
+  const [paidAt, setPaidAt] = useState<string>(todayIso());
+  const [paymentNote, setPaymentNote] = useState<string>("");
 
   const setAttachment = (kind: AttachmentKind, value: { name: string; dataUrl: string; date: string } | undefined) => {
     const next = { ...(emp.attachments ?? {}) };
@@ -284,6 +312,106 @@ export function EmployeeDocuments({
               </ul>
             </div>
           ) : null}
+
+          <div className="mt-4 rounded-md border border-line bg-bg p-3">
+            <h3 className="text-sm font-semibold text-ink">Pago de la liquidación</h3>
+            {liquidationPayments.length > 0 ? (
+              <>
+                <p className="mt-1 text-xs text-muted">
+                  {liquidationPaid
+                    ? "Pagada. Sus beneficios ya pagados no se incluyen en la planilla ni en el consolidado."
+                    : "Pagos registrados. Los beneficios de este cese dejan de calcularse en la planilla y en el consolidado."}
+                </p>
+                <ul className="mt-2 space-y-2 text-sm">
+                  {liquidationPayments.map((p, i) => (
+                    <li
+                      key={`${p.asOf}-${i}`}
+                      className="flex flex-wrap items-start justify-between gap-2 rounded-md border border-line bg-surface p-2"
+                    >
+                      <span>
+                        <span className="font-medium text-ink">{pen(p.amount)}</span>
+                        <span className="block text-xs text-muted">
+                          Cese {shortDate(p.asOf)} · pagada {shortDate(p.paidAt)} ·{" "}
+                          {p.concepts.map((c) => CONCEPT_LABEL[c]).join(", ")}
+                          {p.note ? ` · ${p.note}` : ""}
+                        </span>
+                      </span>
+                      {editable ? (
+                        <button
+                          type="button"
+                          className="text-xs font-medium text-danger hover:underline"
+                          onClick={() => {
+                            if (
+                              !confirm(
+                                "¿Anular el registro de pago? Los beneficios volverán a calcularse.",
+                              )
+                            )
+                              return;
+                            onPatch({
+                              liquidations: liquidationPayments.filter((_, idx) => idx !== i),
+                            });
+                            toast.success("Registro de pago anulado.");
+                          }}
+                        >
+                          Anular
+                        </button>
+                      ) : null}
+                    </li>
+                  ))}
+                </ul>
+              </>
+            ) : null}
+            {!liquidationPaid && editable ? (
+              <>
+                <p className="mt-1 text-xs text-muted">
+                  Al registrar el pago, los beneficios de este cese dejan de calcularse en la
+                  planilla y en el consolidado.
+                </p>
+                <div className="mt-3 grid gap-3 sm:grid-cols-3">
+                  <label className="block text-xs text-muted">
+                    Fecha de pago
+                    <input
+                      className="mt-1 min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm"
+                      type="date"
+                      value={paidAt}
+                      onChange={(e) => setPaidAt(e.target.value)}
+                    />
+                  </label>
+                  <label className="block text-xs text-muted sm:col-span-2">
+                    Sustento (opcional)
+                    <input
+                      className="mt-1 min-h-11 w-full rounded-md border border-line bg-surface px-3 text-sm"
+                      value={paymentNote}
+                      placeholder="Ej. transferencia 0012-2026, acta de liquidación"
+                      onChange={(e) => setPaymentNote(e.target.value)}
+                    />
+                  </label>
+                </div>
+                <div className="mt-3 flex flex-wrap gap-2">
+                  <Button
+                    tone="primary"
+                    onClick={() => {
+                      if (
+                        !confirm(
+                          `¿Registrar el pago de ${pen(liquidation.total)} de la liquidación de ${emp.names} ${emp.paternal}?`,
+                        )
+                      )
+                        return;
+                      onPatch({
+                        liquidations: [
+                          ...liquidationPayments,
+                          liquidationPaymentOf(liquidation, { paidAt, note: paymentNote }),
+                        ],
+                      });
+                      toast.success("Pago registrado. Sus beneficios ya no se calcularán.");
+                    }}
+                  >
+                    Registrar pago de la liquidación
+                  </Button>
+                </div>
+              </>
+            ) : null}
+          </div>
         </section>
       ) : null}
     </div>

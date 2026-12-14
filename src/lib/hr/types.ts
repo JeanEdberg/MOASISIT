@@ -191,6 +191,38 @@ export type CessationRecord = {
   reason: string;
   /** Fecha en que se registró el cese en la app (ISO). */
   registeredAt: string;
+  /**
+   * Ingreso del periodo que terminó con este cese (ISO). Permite recalcular su
+   * liquidación después de una reincorporación, cuando `hireDate` ya apunta al
+   * periodo nuevo. En registros antiguos falta y se asume el `hireDate` actual.
+   */
+  hireDate?: string;
+};
+
+/**
+ * Beneficio social cubierto por un pago de liquidación al cese.
+ */
+export type LiquidationConcept = "cts" | "gratificacion" | "vacaciones";
+
+/**
+ * Registro del pago de la liquidación de beneficios sociales al cese.
+ *
+ * Cierra el vínculo económico: los beneficios truncados (CTS, gratificación con
+ * su bonificación y vacaciones) ya se pagaron, así que el colaborador deja de
+ * entrar en los cálculos de beneficios devengados hasta el cese. Si se
+ * reincorpora, los períodos nuevos se calculan con normalidad.
+ */
+export type LiquidationPayment = {
+  /** Fecha de cese a la que corresponde la liquidación (ISO). */
+  asOf: string;
+  /** Monto total pagado (S/). */
+  amount: number;
+  /** Fecha en que se pagó (ISO). */
+  paidAt: string;
+  /** Beneficios incluidos en el pago. */
+  concepts: LiquidationConcept[];
+  /** Sustento o referencia del pago (número de operación, acta, etc.). */
+  note?: string;
 };
 
 /** Un cambio de remuneración: monto nuevo y fecha desde la que rige. */
@@ -352,6 +384,13 @@ export type Employee = {
    * al reincorporarse se abre un periodo nuevo sin borrar el anterior.
    */
   cessations?: CessationRecord[];
+
+  /**
+   * Pagos de liquidación registrados al cese. Mientras exista un pago que cubra
+   * el período devengado, ese beneficio deja de calcularse para la persona.
+   * Ver `benefits-paid.ts`.
+   */
+  liquidations?: LiquidationPayment[];
 
   /**
    * Marca de persona ficticia sembrada por la demo. Solo la usan las personas

@@ -48,6 +48,7 @@ export function ceaseEmployee(emp: Employee, input: CessationInput = {}): Partia
     endDate,
     reason: (input.reason ?? "Fin de contrato").trim(),
     registeredAt: (input.registeredAt ?? todayIso()).slice(0, 10),
+    hireDate: emp.hireDate.slice(0, 10),
   };
   return {
     status: "cesado",
@@ -72,6 +73,9 @@ export function rehireEmployee(emp: Employee, input: RehireInput = {}): Partial<
     status: "activo",
     hireDate,
     endDate: null,
+    // Los días gozados del vínculo anterior quedaron liquidados al cese: el
+    // periodo nuevo arranca sin historial de vacaciones.
+    vacationHistory: 0,
   };
 }
 

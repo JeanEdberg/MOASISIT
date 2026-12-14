@@ -1,4 +1,5 @@
 import { addMonths, differenceInCalendarDays, differenceInMonths } from "date-fns";
+import { benefitAlreadyPaid, vacationPaidThrough } from "@/lib/hr/benefits-paid";
 import { fifthCategoryParamsOf, projectFifthCategory } from "@/lib/hr/fifth";
 import { todayIso, inclusiveDays, parseDay, round2, fullName } from "@/lib/hr/format";
 import { benefitShare, employeeRegimeFor, gratificationsPerYear, gratuityBonusRate, normalizeCompanyRegime } from "@/lib/hr/regime";
@@ -98,6 +99,10 @@ export function getCommercialMonthsAndDays(from: Date, to: Date): { months: numb
  * fecha del cierre del semestre cuya gratificación alimenta el sexto.
  */
 export function sixthOfGratuity(emp: Employee, ordinary: number, asOf: string = todayIso()): number {
+  // Si esa gratificación ya se pagó en la liquidación, no alimenta el 1/6.
+  const effectiveEnd =
+    emp.endDate && emp.endDate.slice(0, 10) < asOf.slice(0, 10) ? emp.endDate : asOf;
+  if (benefitAlreadyPaid(emp, "gratificacion", effectiveEnd)) return 0;
   if (emp.sextoGratificacion != null) return round2(emp.sextoGratificacion);
   const rate = gratuityBonusRate(healthForDate(emp, asOf).healthInsurance);
   return round2((ordinary * (1 + rate)) / 6);
@@ -140,6 +145,8 @@ export function ctsSemester(
   const exit = emp.endDate ? parseDay(emp.endDate) : null;
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
+  // Si la liquidación al cese ya pagó esta CTS, no se vuelve a calcular.
+  if (benefitAlreadyPaid(emp, "cts", to.toISOString().slice(0, 10))) return 0;
 
   const { months, days } = getCommercialMonthsAndDays(from, to);
   if (months === 0 && days === 0) return 0;
@@ -191,6 +198,9 @@ export function gratuityAmount(
   const exit = emp.endDate ? parseDay(emp.endDate) : null;
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
+  // Si la liquidación al cese ya pagó esta gratificación, no se vuelve a calcular.
+  if (benefitAlreadyPaid(emp, "gratificacion", to.toISOString().slice(0, 10)))
+    return { grat: 0, bonif: 0 };
 
   if (to < from) return { grat: 0, bonif: 0 };
 
@@ -313,8 +323,17 @@ export function vacationEarned(emp: Employee, asOf = todayIso(), company?: Compa
 }
 
 export function vacationTaken(emp: Employee, requests: TimeRequest[]): number {
+  // Solo cuentan las vacaciones del periodo vigente: las tomadas antes del
+  // ingreso actual pertenecen a un vínculo anterior ya cerrado.
+  const hire = emp.hireDate.slice(0, 10);
   const approved = requests
-    .filter((r) => r.employeeId === emp.id && r.kind === "vacaciones" && r.status === "aprobada")
+    .filter(
+      (r) =>
+        r.employeeId === emp.id &&
+        r.kind === "vacaciones" &&
+        r.status === "aprobada" &&
+        r.end.slice(0, 10) >= hire,
+    )
     .reduce((sum, r) => sum + Math.max(0, inclusiveDays(r.start, r.end)), 0);
   return round2(emp.vacationHistory + approved);
 }
@@ -328,7 +347,30 @@ export function vacationPending(emp: Employee, requests: TimeRequest[]): number 
 }
 
 export function vacationBalance(emp: Employee, requests: TimeRequest[], asOf = todayIso(), company?: Company): number {
-  return round2(vacationEarned(emp, asOf, company) - vacationTaken(emp, requests));
+  // El saldo liquidado al cese ya se pagó: se descuenta para no pagarlo dos
+  // veces. Solo cuentan las vacaciones tomadas HASTA ese cese; las de un
+  // periodo posterior a una reincorporación se descuentan aparte, con el
+  // `vacationTaken` de abajo.
+  const paidThrough = vacationPaidThrough(emp);
+  const alreadyPaid = paidThrough
+    ? Math.max(0, vacationEarned(emp, paidThrough, company) - vacationTakenThrough(emp, requests, paidThrough))
+    : 0;
+  return round2(vacationEarned(emp, asOf, company) - vacationTaken(emp, requests) - alreadyPaid);
+}
+
+/** Vacaciones tomadas con fecha de fin hasta `asOf` (inclusive). */
+function vacationTakenThrough(emp: Employee, requests: TimeRequest[], asOf: string): number {
+  const limit = asOf.slice(0, 10);
+  const approved = requests
+    .filter(
+      (r) =>
+        r.employeeId === emp.id &&
+        r.kind === "vacaciones" &&
+        r.status === "aprobada" &&
+        r.end.slice(0, 10) <= limit,
+    )
+    .reduce((sum, r) => sum + Math.max(0, inclusiveDays(r.start, r.end)), 0);
+  return round2(emp.vacationHistory + approved);
 }
 
 export type PayrollInput = {
