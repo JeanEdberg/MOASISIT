@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { buildCompany } from "@/lib/hr/company";
-import { ctsSemester, sixthOfGratuity } from "@/lib/hr/calc";
+import { ctsSemester, sixthOfGratuity, vacationBalance, vacationEarned } from "@/lib/hr/calc";
 import type { Employee } from "@/lib/hr/types";
 
 const COMPANY = buildCompany(
@@ -90,4 +90,32 @@ test("la asignación familiar usa la RMV vigente del período, no la última", (
   // anterior (30-jun-2026, RMV 1130 → AF 113): 3113*1.09/6 = 565.53.
   // CTS = (3123 + 565.53)/2 = 1844.27.
   assert.equal(ctsSemester(conHijos, COMPANY, 2026, "nov"), 1844.27);
+});
+
+test("el cese detiene el devengo de vacaciones", () => {
+  const cesado = emp({ hireDate: "2025-01-01", status: "cesado", endDate: "2026-06-30" });
+  const alCese = vacationEarned(cesado, "2026-06-30", COMPANY);
+  // Consultar meses después no suma días: el vínculo ya terminó.
+  assert.equal(vacationEarned(cesado, "2027-06-30", COMPANY), alCese);
+  assert.equal(vacationBalance(cesado, [], "2027-06-30", COMPANY), vacationBalance(cesado, [], "2026-06-30", COMPANY));
+});
+
+test("un cesado sin fecha en la ficha usa el cese del histórico para dejar de devengar", () => {
+  const cesado = emp({
+    hireDate: "2025-01-01",
+    status: "cesado",
+    endDate: null,
+    cessations: [{ endDate: "2026-06-30", reason: "Renuncia voluntaria", registeredAt: "2026-06-30", hireDate: "2025-01-01" }],
+  });
+  assert.equal(vacationEarned(cesado, "2027-06-30", COMPANY), vacationEarned(cesado, "2026-06-30", COMPANY));
+});
+
+test("un reincorporado vuelve a devengar desde su nueva fecha de ingreso", () => {
+  const reincorporado = emp({
+    hireDate: "2026-03-01",
+    status: "activo",
+    endDate: null,
+    cessations: [{ endDate: "2025-10-31", reason: "Renuncia voluntaria", registeredAt: "2025-10-31", hireDate: "2024-01-01" }],
+  });
+  assert.ok(vacationEarned(reincorporado, "2026-09-01", COMPANY) > vacationEarned(reincorporado, "2026-03-01", COMPANY));
 });

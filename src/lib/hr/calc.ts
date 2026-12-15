@@ -326,7 +326,11 @@ export function vacationDaysEarned(hireDate: string, asOf: string, regime: Regim
 
 export function vacationEarned(emp: Employee, asOf = todayIso(), company?: Company): number {
   const regime = company ? effectiveRegime(company, emp) : emp.regime;
-  return vacationDaysEarned(emp.hireDate, asOf, regime);
+  // El cese detiene el devengo: consultar el saldo meses después no debe
+  // sumarle días que ya no genera.
+  const endOfLink = effectiveEndDateOf(emp);
+  const until = endOfLink && endOfLink < asOf.slice(0, 10) ? endOfLink : asOf;
+  return vacationDaysEarned(emp.hireDate, until, regime);
 }
 
 export function vacationTaken(emp: Employee, requests: TimeRequest[]): number {
