@@ -1,30 +1,52 @@
 import { AlertTriangle, BookOpen, CalendarOff, CheckCircle2, LogIn, LogOut, MapPin, Radio, XCircle } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { AlertBanner, Badge, Button, Card, SectionHeading } from "@/components/ui";
-import { WORK_MODE_LABEL } from "@/lib/hr/format";
+import { WORK_MODE_LABEL, nowTimeIso, todayIso } from "@/lib/hr/format";
 import { holidayName, isSunday } from "@/lib/hr/holidays";
 import { useHr } from "@/lib/hr/store";
+import type { Attendance } from "@/lib/hr/types";
 import { dailyVerse } from "@/lib/hr/verses";
 import { validarYRegistrarAsistencia, type GeoLocation } from "./attendanceCalc";
-import { guardarAsistenciaOffline } from "./offlineStore";
+import { buildMark, markBlockedReason } from "./attendanceMark";
+import { guardarAsistenciaOffline, obtenerAsistenciasPendientes } from "./offlineStore";
 import { useOfflineSync } from "./useOfflineSync";
 
 /**
  * Panel de fichaje del colaborador. Valida la modalidad laboral (geocerca para
  * presencial/híbrido, registro flexible para campo/virtual/itinerante) y guarda
  * en IndexedDB cuando no hay conexión, para sincronizar al recuperarla.
+ *
+ * El ingreso y la salida son marcas independientes del mismo día: marcar la
+ * salida conserva la hora de ingreso ya registrada.
  */
 export function AttendanceView() {
-  const { employees, viewer, upsertAttendance } = useHr();
+  const { employees, viewer, attendance, upsertAttendance } = useHr();
   const { sincronizando, pendientesCount, sincronizarPendientes } = useOfflineSync();
 
   const empleadoActual = employees.find((e) => e.id === viewer.employeeId) || employees[0];
 
   const [cargandoGPS, setCargandoGPS] = useState(false);
   const [resultado, setResultado] = useState<{ aprobado: boolean; mensaje: string; offline?: boolean } | null>(null);
+  const [pendientes, setPendientes] = useState<Attendance[]>([]);
 
-  const hoyStr = new Date().toISOString().split("T")[0];
+  const hoyStr = todayIso();
   const restLabel = holidayName(hoyStr) ? `feriado (${holidayName(hoyStr)})` : isSunday(hoyStr) ? "domingo" : null;
+
+  useEffect(() => {
+    let vigente = true;
+    obtenerAsistenciasPendientes()
+      .then((marcas) => {
+        if (vigente) setPendientes(marcas);
+      })
+      .catch(() => undefined);
+    return () => {
+      vigente = false;
+    };
+  }, [pendientesCount, resultado]);
+
+  const marcaDeHoy =
+    attendance.find((a) => a.employeeId === empleadoActual?.id && a.date === hoyStr) ??
+    pendientes.find((a) => a.employeeId === empleadoActual?.id && a.date === hoyStr);
 
   if (!empleadoActual) {
     return (
@@ -35,8 +57,15 @@ export function AttendanceView() {
   }
 
   const handleMarcarAsistencia = (tipoAccion: "entrada" | "salida") => {
-    setCargandoGPS(true);
     setResultado(null);
+
+    const bloqueo = markBlockedReason(tipoAccion, marcaDeHoy);
+    if (bloqueo) {
+      setResultado({ aprobado: false, mensaje: bloqueo });
+      return;
+    }
+
+    setCargandoGPS(true);
 
     // Campo, virtual e itinerante no exigen geocerca física.
     const esPresencialOHibrido = empleadoActual.workMode === "presencial" || empleadoActual.workMode === "hibrido";
@@ -76,18 +105,16 @@ export function AttendanceView() {
       return;
     }
 
-    const horaActual = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", hour12: false });
-    const nuevoRegistro = {
-      id: `${empleadoActual.id}-${hoyStr}`,
-      employeeId: empleadoActual.id,
-      companyId: empleadoActual.companyId,
-      date: hoyStr,
-      kind: evaluacion.kind,
-      checkIn: tipoAccion === "entrada" ? horaActual : "08:30",
-      checkOut: tipoAccion === "salida" ? horaActual : "18:00",
-      extra25: 0,
-      extra35: 0,
-    };
+    const horaActual = nowTimeIso();
+    const nuevoRegistro = buildMark(
+      empleadoActual.id,
+      empleadoActual.companyId,
+      hoyStr,
+      evaluacion.kind,
+      tipoAccion,
+      horaActual,
+      marcaDeHoy,
+    );
 
     if (!navigator.onLine) {
       await guardarAsistenciaOffline(nuevoRegistro);
@@ -140,24 +167,35 @@ export function AttendanceView() {
         </AlertBanner>
       ) : null}
 
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-lg border border-line bg-surface px-4 py-3">
+          <p className="text-xs text-muted">Ingreso de hoy</p>
+          <p className="num text-lg font-semibold text-ink">{marcaDeHoy?.checkIn || "—"}</p>
+        </div>
+        <div className="rounded-lg border border-line bg-surface px-4 py-3">
+          <p className="text-xs text-muted">Salida de hoy</p>
+          <p className="num text-lg font-semibold text-ink">{marcaDeHoy?.checkOut || "—"}</p>
+        </div>
+      </div>
+
       <div className="mt-5 grid grid-cols-2 gap-3">
         <button
           type="button"
           onClick={() => handleMarcarAsistencia("entrada")}
-          disabled={cargandoGPS}
+          disabled={cargandoGPS || Boolean(marcaDeHoy?.checkIn)}
           className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg bg-ok px-4 py-4 text-sm font-semibold text-white transition-colors hover:bg-ok/90 disabled:opacity-50"
         >
           <LogIn className="size-6" aria-hidden />
-          {cargandoGPS ? "Obteniendo GPS…" : "Marcar ingreso"}
+          {cargandoGPS ? "Obteniendo GPS…" : marcaDeHoy?.checkIn ? "Ingreso registrado" : "Marcar ingreso"}
         </button>
         <button
           type="button"
           onClick={() => handleMarcarAsistencia("salida")}
-          disabled={cargandoGPS}
+          disabled={cargandoGPS || !marcaDeHoy?.checkIn || Boolean(marcaDeHoy?.checkOut)}
           className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-lg border border-danger-line bg-danger-soft px-4 py-4 text-sm font-semibold text-danger transition-colors hover:bg-danger/10 disabled:opacity-50"
         >
           <LogOut className="size-6" aria-hidden />
-          {cargandoGPS ? "Obteniendo GPS…" : "Marcar salida"}
+          {cargandoGPS ? "Obteniendo GPS…" : marcaDeHoy?.checkOut ? "Salida registrada" : "Marcar salida"}
         </button>
       </div>
 

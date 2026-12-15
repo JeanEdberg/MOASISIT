@@ -25,6 +25,20 @@ export function todayIso(): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Lima" }).format(new Date());
 }
 
+/**
+ * Hora actual (`HH:MM`, 24 h) en la zona horaria del Perú. Se usa para sellar
+ * las marcaciones: la hora del dispositivo puede estar en otra zona y movería
+ * el ingreso o la salida varias horas.
+ */
+export function nowTimeIso(now: Date = new Date()): string {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: "America/Lima",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).format(now);
+}
+
 export const MONTHS = [
   "enero",
   "febrero",

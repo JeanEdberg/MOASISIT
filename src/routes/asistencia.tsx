@@ -47,8 +47,8 @@ function AttendancePage() {
     employeeId: data.viewer.employeeId || people[0]?.id || "",
     date: todayIso(),
     kind: "presente" as AttendanceKind,
-    checkIn: "09:00",
-    checkOut: "18:00",
+    checkIn: "08:00",
+    checkOut: "17:00",
     extra: "0",
   });
 
@@ -117,7 +117,11 @@ function AttendancePage() {
       <PageHeader
         kicker="Jornada"
         title="Asistencia"
-        lede="Jornada de 08:00 a 17:00 con 15 minutos de tolerancia. Las horas extra se reconocen solo al ingresar antes de las 07:00 o al salir después de las 17:15: las dos primeras van al 25% y el resto al 35%. El domingo y los feriados se reconocen solos."
+        lede={
+          data.viewer.mode === "colaborador"
+            ? undefined
+            : "Jornada de 08:00 a 17:00 con 15 minutos de tolerancia. Las horas extra se reconocen solo al ingresar antes de las 07:00 o al salir después de las 17:15: las dos primeras van al 25% y el resto al 35%. El domingo y los feriados se reconocen solos."
+        }
         actions={
           data.viewer.mode !== "colaborador" ? (
             <div className="flex flex-wrap gap-2">
