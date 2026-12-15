@@ -3,6 +3,7 @@ import { withDependents } from "@/lib/hr/dependents";
 import { todayIso, uid } from "@/lib/hr/format";
 import { reconcileHealth } from "@/lib/hr/health";
 import { reconcileSalary } from "@/lib/hr/salary";
+import { isLateArrival, overtimeHoursOf } from "@/lib/hr/schedule";
 import { isDemoPerson } from "@/lib/hr/seed";
 import type {
   AdditionalEntry,
@@ -300,40 +301,31 @@ export function applyHrAction(data: HrData, action: HrAction): HrData {
   }
 }
 
-/** Horario INMOA: 08:00–17:00 con 15 min de tolerancia; recargo por tardanza. */
+/**
+ * Jornada INMOA 08:00–17:00. Las horas extra se reconocen solo al ingreso antes
+ * de las 07:00 y a la salida después de las 17:15 (ver `schedule.ts`); la
+ * tardanza se marca al superar los 15 minutos de tolerancia.
+ *
+ * Si RR.HH. declaró horas extra a mano en la marcación, ese registro manda y no
+ * se recalcula: el formulario de asistencia ya las reparte en sus dos tramos.
+ */
 function normalizeAttendance(row: Attendance): Attendance {
-  const INICIO_OFICIAL = 8 * 60;
-  const TOLERANCIA_INGRESO = 15;
-  const FIN_OFICIAL = 17 * 60;
-  const TOLERANCIA_SALIDA = 15;
-
-  const [hIn, mIn] = row.checkIn.split(":").map(Number);
-  const minutosIn = hIn * 60 + mIn;
-  const [hOut, mOut] = row.checkOut.split(":").map(Number);
-  const minutosOut = hOut * 60 + mOut;
-
   let estado: Attendance["kind"] =
     row.kind === "falta" || row.kind === "vacaciones" ? row.kind : "presente";
 
-  let extrasIngresoMinutos = 0;
-  if (minutosIn < INICIO_OFICIAL) {
-    extrasIngresoMinutos = INICIO_OFICIAL - minutosIn;
-  } else if (minutosIn > INICIO_OFICIAL + TOLERANCIA_INGRESO && estado === "presente") {
-    estado = "tardanza";
-  }
+  if (estado === "presente" && isLateArrival(row.checkIn)) estado = "tardanza";
 
-  let extrasSalidaMinutos = 0;
-  if (minutosOut > FIN_OFICIAL + TOLERANCIA_SALIDA) {
-    extrasSalidaMinutos = minutosOut - FIN_OFICIAL;
-  }
-
-  const totalMinutosExtras = extrasIngresoMinutos + extrasSalidaMinutos;
-  const horasExtrasCalculadas = Math.round((totalMinutosExtras / 60) * 10) / 10;
+  const declared = (row.extra25 || 0) + (row.extra35 || 0);
+  const { total } = overtimeHoursOf(row.checkIn, row.checkOut);
+  // Las dos primeras horas extra del día van al 25% y el resto al 35%.
+  const extra25 = declared > 0 ? row.extra25 : Math.round(Math.min(2, total) * 10) / 10;
+  const extra35 = declared > 0 ? row.extra35 : Math.round(Math.max(0, total - 2) * 10) / 10;
 
   return {
     ...row,
     id: `${row.employeeId}-${row.date}`,
     kind: estado,
-    extra25: horasExtrasCalculadas,
+    extra25,
+    extra35,
   };
 }

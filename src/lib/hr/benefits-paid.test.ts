@@ -230,3 +230,34 @@ test("reincorporado: las vacaciones que toma después del reingreso sí descuent
   assert.ok(without > 0, "el periodo nuevo genera saldo");
   assert.ok(withTaken < without, "tomar vacaciones debe reducir el saldo");
 });
+
+test("el consolidado excluye al cesado sin fecha de fin aunque tenga cese en el histórico", () => {
+  // Cese registrado con el botón y luego "Fin de contrato" borrado en el
+  // formulario: la ficha queda `cesado` sin `endDate`. El motor debe seguir
+  // cerrando el vínculo en la fecha del histórico, o el colaborador reaparece
+  // en la gratificación y la CTS de todos los períodos siguientes.
+  const sinFecha: Employee = emp({
+    status: "cesado",
+    endDate: null,
+    hireDate: "2024-01-01",
+    cessations: [{ endDate: "2025-10-31", reason: "Fin de contrato", registeredAt: "2025-10-31", hireDate: "2024-01-01" }],
+  });
+
+  assert.equal(gratuityAmount(sinFecha, COMPANY, 2026, "navidad").grat, 0);
+  assert.equal(calcularConsolidadoMasivo([sinFecha], COMPANY, "grati-navidad", 2026).length, 0);
+  assert.equal(calcularConsolidadoMasivo([sinFecha], COMPANY, "cts-nov", 2026).length, 0);
+  // El semestre en que ocurrió el cese sí corresponde pagarlo.
+  assert.ok(gratuityAmount(sinFecha, COMPANY, 2025, "navidad").grat > 0);
+});
+
+test("el consolidado no recorta el período de un reincorporado con ceses previos", () => {
+  const reincorporado: Employee = emp({
+    status: "activo",
+    hireDate: "2026-03-01",
+    endDate: null,
+    cessations: [{ endDate: "2025-10-31", reason: "Renuncia voluntaria", registeredAt: "2025-10-31", hireDate: "2024-01-01" }],
+  });
+
+  assert.ok(gratuityAmount(reincorporado, COMPANY, 2026, "navidad").grat > 0);
+  assert.equal(calcularConsolidadoMasivo([reincorporado], COMPANY, "grati-navidad", 2026).length, 1);
+});

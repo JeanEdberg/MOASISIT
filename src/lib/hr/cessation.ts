@@ -43,7 +43,7 @@ export function cessationsOf(emp: Pick<Employee, "cessations">): CessationRecord
  * inicio del periodo vigente.
  */
 export function ceaseEmployee(emp: Employee, input: CessationInput = {}): Partial<Employee> {
-  const endDate = (input.endDate ?? emp.endDate ?? todayIso()).slice(0, 10);
+  const endDate = (input.endDate?.trim() || emp.endDate || todayIso()).slice(0, 10);
   const record: CessationRecord = {
     endDate,
     reason: (input.reason ?? "Fin de contrato").trim(),
@@ -99,4 +99,29 @@ export function lastCessationOf(
   if (last) return { endDate: last.endDate.slice(0, 10), hireDate: (last.hireDate ?? emp.hireDate).slice(0, 10) };
   if (emp.endDate) return { endDate: emp.endDate.slice(0, 10), hireDate: emp.hireDate.slice(0, 10) };
   return null;
+}
+
+/**
+ * Fecha de fin del vínculo vigente, para el motor de cálculo (ISO) o null si la
+ * persona sigue activa.
+ *
+ * La ficha manda; si su fecha de fin quedó vacía pero hay un cese en el
+ * histórico, ese cese cierra el período. Sin este respaldo, un colaborador
+ * cesado al que se le borró "Fin de contrato" se calculaba como si siguiera
+ * trabajando: seguía apareciendo en la planilla y en el consolidado de
+ * gratificaciones y CTS de todos los períodos siguientes.
+ *
+ * Solo aplica al cese que cierra el vínculo vigente: un reincorporado conserva
+ * el histórico de ceses anteriores y su fecha de ingreso nueva es posterior, así
+ * que ese cese no debe recortar el período nuevo.
+ */
+export function effectiveEndDateOf(
+  emp: Pick<Employee, "cessations" | "endDate" | "hireDate" | "status">,
+): string | null {
+  if (emp.endDate) return emp.endDate.slice(0, 10);
+  if (emp.status !== "cesado") return null;
+  const last = cessationsOf(emp).at(-1);
+  if (!last) return null;
+  const end = last.endDate.slice(0, 10);
+  return end >= emp.hireDate.slice(0, 10) ? end : null;
 }

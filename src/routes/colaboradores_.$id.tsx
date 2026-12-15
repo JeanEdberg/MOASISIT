@@ -2,13 +2,14 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
 import { BoletaView } from "@/components/boleta";
-import { draftFromEmployee, EmployeeForm, validateDraft, type EmployeeDraft } from "@/components/employee-form";
+import { EmployeeForm } from "@/components/employee-form";
+import { draftFromEmployee, patchFromDraft, validateDraft, type EmployeeDraft } from "@/lib/hr/employee-draft";
 import { EmployeeDocuments } from "@/components/employee-documents";
 import { Shell } from "@/components/shell";
 import { Badge, Button, Modal } from "@/components/ui";
 import { canSeeMoney, isCompanyAdmin, visibleEmployees } from "@/lib/hr/access";
 import { payslipFor, vacationBalance, vacationEarned, vacationPending, vacationTaken } from "@/lib/hr/calc";
-import { ceaseEmployee } from "@/lib/hr/cessation";
+import { effectiveEndDateOf } from "@/lib/hr/cessation";
 import { sortedHealthHistory } from "@/lib/hr/health";
 import { occupationName } from "@/lib/hr/occupations";
 import { sortedSalaryHistory } from "@/lib/hr/salary";
@@ -88,7 +89,9 @@ function FichaPage() {
       setError(err);
       return;
     }
-    updateEmployee(emp.id, draft);
+    // Solo viajan los campos de la ficha: el borrador es una copia completa y
+    // guardarlo entero pisaba datos de otros flujos (pagos de liquidación).
+    updateEmployee(emp.id, patchFromDraft(draft));
     setEditing(false);
     toast.success("Ficha actualizada");
   };
@@ -140,21 +143,21 @@ function FichaPage() {
               Generar PIN
             </Button>
             {emp.status === "activo" ? (
-              <Button
-                tone="danger"
-                onClick={() => {
-                  if (!confirm(`¿Registrar el cese de ${fullName(emp)}? Se bloqueará su acceso.`))
-                    return;
-                  updateEmployee(emp.id, ceaseEmployee(emp, { endDate: todayIso() }));
-                  toast.success("Cese registrado. El acceso quedó bloqueado.");
-                }}
-              >
+              <Button tone="danger" onClick={() => setTab("documentos")}>
                 Registrar cese
               </Button>
             ) : null}
           </div>
         ) : null}
       </div>
+
+      {emp.status === "cesado" && !effectiveEndDateOf(emp) ? (
+        <div className="mt-4 rounded-md border border-warn/40 bg-warn/10 px-4 py-3 text-sm">
+          <strong>Falta la fecha de cese.</strong> Sin ella, la app no sabe cuándo terminó el vínculo y sigue
+          calculándolo en la planilla y en el consolidado de CTS y gratificaciones. Regístrala en la pestaña
+          Documentos o completa "Fecha de fin" en Editar ficha.
+        </div>
+      ) : null}
 
       <div className="mt-5 flex gap-2 overflow-x-auto">
         {(

@@ -1,7 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { EmployeeForm, validateDraft, type EmployeeDraft } from "@/components/employee-form";
+import { EmployeeForm } from "@/components/employee-form";
+import { validateDraft, type EmployeeDraft } from "@/lib/hr/employee-draft";
 import { Shell } from "@/components/shell";
 import { Badge, Button, Empty, fieldClass, Modal, PageHeader } from "@/components/ui";
 import { canSeeMoney, isCompanyAdmin, visibleEmployees } from "@/lib/hr/access";

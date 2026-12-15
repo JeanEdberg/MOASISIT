@@ -132,6 +132,7 @@ export function EmployeeDocuments({
   onPatch: (patch: Partial<Employee>) => void;
 }) {
   const [reason, setReason] = useState<string>(CESSATION_REASONS[0]);
+  const [cessationDate, setCessationDate] = useState<string>(emp.endDate ?? todayIso());
   const [rehireDate, setRehireDate] = useState<string>(todayIso());
   const admin = isCompanyAdmin(viewer.mode);
   const isSelf = viewer.employeeId === emp.id;
@@ -231,12 +232,25 @@ export function EmployeeDocuments({
                     ))}
                   </select>
                 </label>
+                <label className="block text-xs text-muted">
+                  Fecha de cese
+                  <input
+                    className="mt-1 min-h-11 w-full rounded-md border border-line bg-bg px-3 text-sm"
+                    type="date"
+                    value={cessationDate}
+                    onChange={(e) => setCessationDate(e.target.value)}
+                  />
+                </label>
                 <div className="flex items-end">
                   <Button
                     tone="danger"
                     onClick={() => {
-                      if (!confirm(`¿Registrar el cese de ${emp.names} ${emp.paternal}? Se bloqueará su acceso.`)) return;
-                      onPatch(ceaseEmployee(emp, { reason }));
+                      if (!cessationDate) {
+                        toast.error("Indica la fecha de cese.");
+                        return;
+                      }
+                      if (!confirm(`¿Registrar el cese de ${emp.names} ${emp.paternal} el ${shortDate(cessationDate)}? Se bloqueará su acceso.`)) return;
+                      onPatch(ceaseEmployee(emp, { reason, endDate: cessationDate }));
                       toast.success("Cese registrado. El acceso quedó bloqueado.");
                     }}
                   >

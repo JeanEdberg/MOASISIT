@@ -4,11 +4,13 @@ import {
   CESSATION_REASONS,
   ceaseEmployee,
   cessationsOf,
+  effectiveEndDateOf,
   isRehire,
   lastCessationOf,
   rehireEmployee,
 } from "@/lib/hr/cessation";
 import { attachmentsOf, missingAttachments } from "@/lib/hr/attachment";
+import { todayIso } from "@/lib/hr/format";
 import type { Employee } from "@/lib/hr/types";
 
 function emp(overrides: Partial<Employee> = {}): Employee {
@@ -148,4 +150,42 @@ test("attachmentsOf normaliza a objeto y missingAttachments avisa faltantes", ()
     }),
   );
   assert.deepEqual(completo, []);
+});
+
+test("effectiveEndDateOf cierra el vínculo con el cese del histórico si falta la fecha de fin", () => {
+  // Cese registrado y luego "Fin de contrato" borrado desde el formulario: la
+  // ficha queda cesada sin fecha y el motor debe seguir viendo el cierre.
+  const sinFecha = emp({
+    status: "cesado",
+    endDate: null,
+    hireDate: "2024-01-01",
+    cessations: [{ endDate: "2025-10-31", reason: "Fin de contrato", registeredAt: "2025-10-31", hireDate: "2024-01-01" }],
+  });
+  assert.equal(effectiveEndDateOf(sinFecha), "2025-10-31");
+  // La fecha de la ficha manda sobre el histórico.
+  assert.equal(effectiveEndDateOf({ ...sinFecha, endDate: "2025-11-15" }), "2025-11-15");
+});
+
+test("effectiveEndDateOf no recorta el período nuevo de un reincorporado", () => {
+  const reincorporado = emp({
+    status: "activo",
+    endDate: null,
+    hireDate: "2026-03-01",
+    cessations: [{ endDate: "2025-10-31", reason: "Renuncia voluntaria", registeredAt: "2025-10-31", hireDate: "2024-01-01" }],
+  });
+  assert.equal(effectiveEndDateOf(reincorporado), null);
+});
+
+test("effectiveEndDateOf es null para un activo sin cese", () => {
+  assert.equal(effectiveEndDateOf(emp()), null);
+});
+
+test("ceaseEmployee ignora una fecha vacía y usa la de la ficha o hoy", () => {
+  // El formulario puede enviar "" si el usuario borra el campo: nunca debe
+  // guardarse un cese sin fecha.
+  const sinFechaPropia = emp({ endDate: null });
+  assert.equal(ceaseEmployee(sinFechaPropia, { endDate: "" }).endDate, todayIso());
+  assert.equal(ceaseEmployee(sinFechaPropia, { endDate: "   " }).endDate, todayIso());
+  const conFin = emp({ endDate: "2026-10-31" });
+  assert.equal(ceaseEmployee(conFin, { endDate: "" }).endDate, "2026-10-31");
 });

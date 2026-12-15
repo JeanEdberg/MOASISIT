@@ -16,11 +16,9 @@
 import { round2 } from "@/lib/hr/format";
 import { holidayName, isRestDay, isSunday } from "@/lib/hr/holidays";
 import { salaryForPeriod } from "@/lib/hr/salary";
+import { lateMinutesOf, minutesOf } from "@/lib/hr/schedule";
 import type { AdditionalEntry, Attendance, Employee } from "@/lib/hr/types";
 
-/** Horario oficial de ingreso (08:00) y tolerancia de 15 minutos. */
-const OFFICIAL_START_MIN = 8 * 60;
-const TOLERANCE_IN_MIN = 15;
 /** Jornada completa: tope de horas para el pago de feriado/domingo (2 sueldos diarios). */
 const FULL_DAY_HOURS = 8;
 
@@ -59,15 +57,6 @@ export type AdditionalRow = {
   /** Neto de Adicionales: lo que se paga menos el descuento por tardanzas. */
   total: number;
 };
-
-function minutesOf(hhmm: string): number | null {
-  const m = /^(\d{1,2}):(\d{2})/.exec(String(hhmm ?? ""));
-  if (!m) return null;
-  const h = Number(m[1]);
-  const min = Number(m[2]);
-  if (Number.isNaN(h) || Number.isNaN(min)) return null;
-  return h * 60 + min;
-}
 
 /** Horas trabajadas según las marcas de ingreso/salida (tope = jornada completa). */
 function workedHours(mark: Attendance): number {
@@ -120,10 +109,7 @@ export function calcAdditional(
     extra25Hours += m.extra25 || 0;
     extra35Hours += m.extra35 || 0;
     if (m.kind === "tardanza") {
-      const inMin = minutesOf(m.checkIn);
-      if (inMin !== null && inMin > OFFICIAL_START_MIN + TOLERANCE_IN_MIN) {
-        lateMinutes += inMin - OFFICIAL_START_MIN;
-      }
+      lateMinutes += lateMinutesOf(m.checkIn);
     }
   }
 

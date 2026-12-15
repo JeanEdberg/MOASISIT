@@ -1,5 +1,6 @@
 import { addMonths, differenceInCalendarDays, differenceInMonths } from "date-fns";
 import { benefitAlreadyPaid, vacationPaidThrough } from "@/lib/hr/benefits-paid";
+import { effectiveEndDateOf } from "@/lib/hr/cessation";
 import { fifthCategoryParamsOf, projectFifthCategory } from "@/lib/hr/fifth";
 import { todayIso, inclusiveDays, parseDay, round2, fullName } from "@/lib/hr/format";
 import { benefitShare, employeeRegimeFor, gratificationsPerYear, gratuityBonusRate, normalizeCompanyRegime } from "@/lib/hr/regime";
@@ -44,7 +45,8 @@ export function payFactor(emp: Employee, period: string): number {
   const start = new Date(y, (m ?? 1) - 1, 1);
   const end = new Date(y, m ?? 1, 0);
   const hire = parseDay(emp.hireDate);
-  const exit = emp.endDate ? parseDay(emp.endDate) : null;
+  const endIso = effectiveEndDateOf(emp);
+  const exit = endIso ? parseDay(endIso) : null;
   if (emp.status === "cesado" && exit && exit < start) return 0;
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
@@ -100,8 +102,8 @@ export function getCommercialMonthsAndDays(from: Date, to: Date): { months: numb
  */
 export function sixthOfGratuity(emp: Employee, ordinary: number, asOf: string = todayIso()): number {
   // Si esa gratificación ya se pagó en la liquidación, no alimenta el 1/6.
-  const effectiveEnd =
-    emp.endDate && emp.endDate.slice(0, 10) < asOf.slice(0, 10) ? emp.endDate : asOf;
+  const endOfLink = effectiveEndDateOf(emp);
+  const effectiveEnd = endOfLink && endOfLink < asOf.slice(0, 10) ? endOfLink : asOf;
   if (benefitAlreadyPaid(emp, "gratificacion", effectiveEnd)) return 0;
   if (emp.sextoGratificacion != null) return round2(emp.sextoGratificacion);
   const rate = gratuityBonusRate(healthForDate(emp, asOf).healthInsurance);
@@ -120,7 +122,7 @@ function familyAllowanceFor(emp: Employee, rmv: number): number {
  * cierre, se usa la remuneración a la fecha de cese.
  */
 function computableAt(emp: Employee, closeIso: string): number {
-  const endIso = emp.endDate ? String(emp.endDate).slice(0, 10) : null;
+  const endIso = effectiveEndDateOf(emp);
   const day = endIso && endIso < closeIso ? endIso : closeIso;
   return salaryForDate(emp, day) + familyAllowanceFor(emp, rmvForDate(day));
 }
@@ -142,7 +144,8 @@ export function ctsSemester(
   const start = which === "nov" ? parseDay(`${year}-05-01`) : parseDay(`${year - 1}-11-01`);
   const end = parseDay(closeIso);
   const hire = parseDay(emp.hireDate);
-  const exit = emp.endDate ? parseDay(emp.endDate) : null;
+  const endOfLink = effectiveEndDateOf(emp);
+  const exit = endOfLink ? parseDay(endOfLink) : null;
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
   // Si la liquidación al cese ya pagó esta CTS, no se vuelve a calcular.
@@ -197,7 +200,8 @@ export function gratuityAmount(
   const closeIso = which === "julio" ? `${year}-06-30` : `${year}-12-31`;
   const end = parseDay(closeIso);
   const hire = parseDay(emp.hireDate);
-  const exit = emp.endDate ? parseDay(emp.endDate) : null;
+  const endOfLink = effectiveEndDateOf(emp);
+  const exit = endOfLink ? parseDay(endOfLink) : null;
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
   // Si la liquidación al cese ya pagó esta gratificación, no se vuelve a calcular.

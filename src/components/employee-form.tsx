@@ -29,43 +29,8 @@ import type {
   WorkMode,
 } from "@/lib/hr/types";
 
-export type EmployeeDraft = Omit<Employee, "id" | "code" | "vacationHistory"> & {
-  vacationHistory: number;
-};
+import type { EmployeeDraft } from "@/lib/hr/employee-draft";
 
-export function draftFromEmployee(e: Employee): EmployeeDraft {
-  const { id: _id, code: _code, ...rest } = e;
-  return rest;
-}
-
-export function validateDraft(d: EmployeeDraft): string | null {
-  if (!d.names.trim() || !d.paternal.trim()) return "Indica nombres y apellido paterno.";
-  if (!/^\d{8}$/.test(d.dni)) return "El DNI debe tener 8 dígitos.";
-  if (!d.position.trim()) return "Indica el cargo.";
-  if (!d.areaId) return "Elige un área.";
-  if (!Number.isFinite(d.salary) || d.salary < 0) return "El sueldo no es válido.";
-  for (const c of d.salaryHistory ?? []) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.from)) return "Hay un cambio de sueldo sin fecha válida.";
-    if (!Number.isFinite(c.salary) || c.salary < 0) return "Hay un cambio de sueldo con monto inválido.";
-  }
-  for (const c of d.healthHistory ?? []) {
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(c.from)) return "Hay un cambio de cobertura sin fecha válida.";
-    if (c.healthInsurance === "eps" && !c.epsInsurerId) return "Elige la EPS de un cambio de cobertura.";
-  }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.hireDate)) return "La fecha de ingreso no es válida.";
-  if (d.contract === "plazo_fijo" && !d.endDate) return "Indica la fecha de fin para el contrato a plazo fijo.";
-  if (d.endDate && d.endDate < d.hireDate) return "La fecha de fin no puede ser anterior al ingreso.";
-  if (d.healthInsurance === "eps" && !d.epsInsurerId) return "Elige la EPS del colaborador.";
-  const esAfp = d.pension !== "onp" && d.pension !== "ninguno";
-  if (esAfp && !(d.cuspp ?? "").trim()) return "Indica el CUSPP del colaborador (lo entrega su AFP).";
-  return null;
-}
-
-/**
- * Editor del histórico de remuneraciones: sueldo de ingreso y cada cambio de
- * sueldo con su fecha. El sueldo vigente (campo "Sueldo mensual") es el último
- * cambio del histórico. Los períodos pasados se calculan con el monto que regía.
- */
 function SalaryHistoryEditor({
   value,
   onChange,

@@ -117,7 +117,7 @@ function AttendancePage() {
       <PageHeader
         kicker="Jornada"
         title="Asistencia"
-        lede="Una falta descuenta un treintavo; las dos primeras horas extra van al 25% y el resto al 35%. El domingo y los feriados se reconocen solos."
+        lede="Jornada de 08:00 a 17:00 con 15 minutos de tolerancia. Las horas extra se reconocen solo al ingresar antes de las 07:00 o al salir después de las 17:15: las dos primeras van al 25% y el resto al 35%. El domingo y los feriados se reconocen solos."
         actions={
           data.viewer.mode !== "colaborador" ? (
             <div className="flex flex-wrap gap-2">
@@ -291,7 +291,10 @@ function AttendancePage() {
               <input className={fieldClass} value={form.checkOut} onChange={(e) => setForm({ ...form, checkOut: e.target.value })} />
             </Field>
           </div>
-          <Field label="Horas extra del día" hint="Hasta 2 horas al 25%, el resto al 35%.">
+          <Field
+            label="Horas extra del día"
+            hint="Las 2 primeras al 25%, el resto al 35%. Si se deja en 0, se calculan solas: solo cuenta el ingreso antes de las 07:00 y la salida después de las 17:15."
+          >
             <input className={fieldClass} inputMode="decimal" value={form.extra} onChange={(e) => setForm({ ...form, extra: e.target.value })} />
           </Field>
           {closed ? <p className="text-sm text-clay">La planilla de ese mes está cerrada. Reábrela para corregir marcas.</p> : null}
