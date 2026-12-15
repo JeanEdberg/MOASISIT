@@ -146,7 +146,9 @@ export function ctsSemester(
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
   // Si la liquidación al cese ya pagó esta CTS, no se vuelve a calcular.
-  if (benefitAlreadyPaid(emp, "cts", to.toISOString().slice(0, 10))) return 0;
+  const ctsFrom = from.toISOString().slice(0, 10);
+  const ctsTo = to.toISOString().slice(0, 10);
+  if (benefitAlreadyPaid(emp, "cts", ctsTo, ctsFrom)) return 0;
 
   const { months, days } = getCommercialMonthsAndDays(from, to);
   if (months === 0 && days === 0) return 0;
@@ -199,8 +201,9 @@ export function gratuityAmount(
   const from = hire > start ? hire : start;
   const to = exit && exit < end ? exit : end;
   // Si la liquidación al cese ya pagó esta gratificación, no se vuelve a calcular.
-  if (benefitAlreadyPaid(emp, "gratificacion", to.toISOString().slice(0, 10)))
-    return { grat: 0, bonif: 0 };
+  const periodFrom = from.toISOString().slice(0, 10);
+  const periodTo = to.toISOString().slice(0, 10);
+  if (benefitAlreadyPaid(emp, "gratificacion", periodTo, periodFrom)) return { grat: 0, bonif: 0 };
 
   if (to < from) return { grat: 0, bonif: 0 };
 

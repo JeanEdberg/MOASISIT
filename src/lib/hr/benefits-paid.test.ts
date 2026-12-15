@@ -119,6 +119,47 @@ test("una reincorporación posterior sí vuelve a calcular sus beneficios", () =
   assert.ok(grat.grat > 0, "la gratificación del período nuevo debe calcularse");
 });
 
+test("el consolidado excluye al cesado aunque la fecha de la ficha no coincida con la del pago", () => {
+  // La fecha de fin de la ficha se corrige después de registrar el pago: el
+  // período liquidado ya se canceló y no debe recalcularse.
+  const ceased = emp({ endDate: "2026-12-15", status: "cesado" });
+  const liq = liquidationOf(ceased, COMPANY, [], "2026-12-01");
+  const patched: Employee = { ...ceased, liquidations: [liquidationPaymentOf(liq, { paidAt: "2026-12-05" })] };
+
+  assert.equal(gratuityAmount(patched, COMPANY, 2026, "navidad").grat, 0);
+  assert.equal(calcularConsolidadoMasivo([patched], COMPANY, "grati-navidad", 2026).length, 0);
+  assert.equal(ctsSemester(patched, COMPANY, 2026, "nov"), 0);
+});
+
+test("el consolidado excluye al cesado aunque la ficha haya perdido la fecha de fin", () => {
+  const ceased = emp({ endDate: "2026-12-01", status: "cesado" });
+  const liq = liquidationOf(ceased, COMPANY, [], "2026-12-01");
+  const sinFecha: Employee = {
+    ...ceased,
+    endDate: null,
+    liquidations: [liquidationPaymentOf(liq, { paidAt: "2026-12-05" })],
+  };
+
+  assert.equal(gratuityAmount(sinFecha, COMPANY, 2026, "navidad").grat, 0);
+  assert.equal(calcularConsolidadoMasivo([sinFecha], COMPANY, "grati-navidad", 2026).length, 0);
+});
+
+test("un período nuevo que empieza el mismo día del pago se sigue calculando", () => {
+  // Reincorporación el mismo día en que se registró el pago del cese anterior.
+  const ceased = emp({ endDate: "2026-12-01", status: "cesado" });
+  const liq = liquidationOf(ceased, COMPANY, [], "2026-12-01");
+  const rehired: Employee = {
+    ...ceased,
+    status: "activo",
+    hireDate: "2026-12-05",
+    endDate: null,
+    liquidations: [liquidationPaymentOf(liq, { paidAt: "2026-12-05" })],
+  };
+
+  const grat = gratuityAmount(rehired, COMPANY, 2027, "julio");
+  assert.ok(grat.grat > 0, "la gratificación del período nuevo debe calcularse");
+});
+
 test("helpers de lectura del pago", () => {
   const paid = ceasedWithPaidLiquidation();
   assert.equal(hasLiquidationPayment(paid), true);

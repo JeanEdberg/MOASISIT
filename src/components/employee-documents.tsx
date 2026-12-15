@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui";
 import { isCompanyAdmin, visibleAttachmentKinds } from "@/lib/hr/access";
 import { ATTACHMENT_LABEL, isPdfDataUrl, missingAttachments, readAttachmentFile } from "@/lib/hr/attachment";
-import { CESSATION_REASONS, ceaseEmployee, cessationsOf, rehireEmployee } from "@/lib/hr/cessation";
+import { CESSATION_REASONS, ceaseEmployee, cessationsOf, lastCessationOf, rehireEmployee } from "@/lib/hr/cessation";
 import { todayIso, pen, periodLabel, currentPeriod, shortDate } from "@/lib/hr/format";
 import { liquidationPaymentsOf } from "@/lib/hr/benefits-paid";
 import { liquidationOf, liquidationPaymentOf } from "@/lib/hr/liquidacion";
@@ -143,11 +143,11 @@ export function EmployeeDocuments({
   // La liquidación corresponde al último cese. Tras una reincorporación la ficha
   // vuelve a estar activa, pero se sigue mostrando (con el ingreso de ese periodo,
   // no el del periodo nuevo) para poder pagarla o consultar su constancia.
-  const lastCessation = cessations.at(-1);
+  const lastCessation = lastCessationOf(emp);
   const liquidationEmployee = lastCessation
-    ? emp.status === "cesado"
+    ? emp.status === "cesado" && emp.endDate
       ? emp
-      : { ...emp, hireDate: lastCessation.hireDate ?? emp.hireDate, endDate: lastCessation.endDate }
+      : { ...emp, hireDate: lastCessation.hireDate, endDate: lastCessation.endDate }
     : null;
   const liquidation = admin && liquidationEmployee ? liquidationOf(liquidationEmployee, company, requests) : null;
   const liquidationPaid =

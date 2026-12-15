@@ -83,3 +83,20 @@ export function rehireEmployee(emp: Employee, input: RehireInput = {}): Partial<
 export function isRehire(emp: Pick<Employee, "cessations" | "status">): boolean {
   return cessationsOf(emp).length > 0;
 }
+
+/**
+ * Datos del último cese del colaborador, provenga del histórico o de la propia
+ * ficha. La fecha de fin de la ficha ("Fin de contrato", vacía si no hay cese)
+ * también marca un cese: el formulario la guarda sin crear registro en
+ * `cessations` ni cambiar el estado. Sin este respaldo, la liquidación de ese
+ * cese no se mostraba y no se podía registrar su pago, dejando los beneficios
+ * ya cancelados dentro de la planilla y del consolidado.
+ */
+export function lastCessationOf(
+  emp: Pick<Employee, "cessations" | "endDate" | "hireDate" | "status">,
+): { endDate: string; hireDate: string } | null {
+  const last = cessationsOf(emp).at(-1);
+  if (last) return { endDate: last.endDate.slice(0, 10), hireDate: (last.hireDate ?? emp.hireDate).slice(0, 10) };
+  if (emp.endDate) return { endDate: emp.endDate.slice(0, 10), hireDate: emp.hireDate.slice(0, 10) };
+  return null;
+}

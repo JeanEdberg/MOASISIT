@@ -5,6 +5,7 @@ import {
   ceaseEmployee,
   cessationsOf,
   isRehire,
+  lastCessationOf,
   rehireEmployee,
 } from "@/lib/hr/cessation";
 import { attachmentsOf, missingAttachments } from "@/lib/hr/attachment";
@@ -105,6 +106,31 @@ test("isRehire detecta colaboradores con ceses previos", () => {
 test("CESSATION_REASONS incluye los motivos frecuentes", () => {
   assert.ok(CESSATION_REASONS.includes("Renuncia voluntaria"));
   assert.ok(CESSATION_REASONS.includes("Fin de contrato"));
+});
+
+test("lastCessationOf toma el cese del histórico cuando existe", () => {
+  const e = emp({
+    status: "cesado",
+    endDate: "2026-12-01",
+    cessations: [
+      { endDate: "2025-06-30", reason: "Fin de contrato", registeredAt: "2025-06-30", hireDate: "2024-03-01" },
+      { endDate: "2026-12-01", reason: "Renuncia voluntaria", registeredAt: "2026-12-01", hireDate: "2025-08-01" },
+    ],
+  });
+  assert.deepEqual(lastCessationOf(e), { endDate: "2026-12-01", hireDate: "2025-08-01" });
+});
+
+test("lastCessationOf usa la fecha de fin de la ficha si no hay histórico", () => {
+  // El cese también puede fijarse desde el formulario ("Fin de contrato"), que
+  // no crea registro en `cessations`. La liquidación debe seguir disponible para
+  // poder registrar su pago.
+  const e = emp({ status: "cesado", endDate: "2026-12-01", hireDate: "2025-12-01" });
+  assert.deepEqual(lastCessationOf(e), { endDate: "2026-12-01", hireDate: "2025-12-01" });
+});
+
+test("lastCessationOf es null cuando no hubo cese", () => {
+  assert.equal(lastCessationOf(emp()), null);
+  assert.equal(lastCessationOf(emp({ endDate: null })), null);
 });
 
 test("attachmentsOf normaliza a objeto y missingAttachments avisa faltantes", () => {

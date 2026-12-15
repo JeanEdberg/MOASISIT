@@ -32,16 +32,28 @@ export function hasLiquidationPayment(emp: Pick<Employee, "liquidations">): bool
  * semestre o del depósito, recortado por la fecha de cese cuando la persona
  * cesó antes. Si ese fin no pasa de la fecha de cese de un pago registrado, el
  * beneficio ya se pagó en la liquidación.
+ *
+ * `effectiveStartIso` es el inicio efectivo del mismo período. Cuando se indica,
+ * también cuenta como pagado el período en cuyo transcurso cayó la fecha del
+ * pago: esa liquidación ya cubrió la parte devengada hasta el cese y recalcular
+ * el período completo lo pagaría dos veces (pasa si la fecha de fin de la ficha
+ * se corrige después de registrar el pago). La comparación es estricta para no
+ * cancelar un período nuevo que empieza el mismo día del pago —una
+ * reincorporación—, que sí debe calcularse.
  */
 export function benefitAlreadyPaid(
   emp: Pick<Employee, "liquidations">,
   concept: LiquidationConcept,
   effectiveEndIso: string,
+  effectiveStartIso?: string,
 ): boolean {
   const end = effectiveEndIso.slice(0, 10);
-  return liquidationPaymentsOf(emp).some(
-    (payment) => payment.concepts.includes(concept) && payment.asOf.slice(0, 10) >= end,
-  );
+  const start = effectiveStartIso?.slice(0, 10);
+  return liquidationPaymentsOf(emp).some((payment) => {
+    if (!payment.concepts.includes(concept)) return false;
+    const paid = payment.asOf.slice(0, 10);
+    return paid >= end || (start !== undefined && paid > start);
+  });
 }
 
 /**
