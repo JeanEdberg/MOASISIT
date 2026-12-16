@@ -451,7 +451,7 @@ function CompanyPage() {
       <section className="mt-4 rounded-lg border border-line bg-surface p-4">
         <h2 className="text-2xl">Datos de ejemplo</h2>
         <p className="mt-1 text-sm text-muted">
-          Andes & Cacao es una empresa ficticia para recorrer el producto. Puedes quitar a esas personas y conservar el nombre de tu empresa, o volver a cargar la demostración completa.
+          La app arranca con un juego de colaboradores de muestra (con sus marcas, solicitudes y boletas) para poder recorrer el producto. Si esos registros son de prueba, quítalos antes de empezar; si ya cargaste a tu personal real, consérvalos.
         </p>
         <div className="mt-3 flex flex-wrap gap-2">
           <Button tone="line" onClick={() => setConfirm("clear")}>
@@ -466,8 +466,8 @@ function CompanyPage() {
       <Modal open={confirm !== null} title={confirm === "reset" ? "Restablecer demostración" : "Quitar personas de ejemplo"} onClose={() => setConfirm(null)}>
         <p className="text-sm">
           {confirm === "reset"
-            ? "Se vuelve a cargar Andes & Cacao, con sus colaboradores, marcas y la planilla de octubre cerrada. Lo que hayas cambiado se pierde en este navegador."
-            : "Se eliminan los colaboradores de ejemplo (de todas tus empresas), junto con sus solicitudes, asistencias y boletas. La razón social, tus empresas y los parámetros se quedan."}
+            ? "Se vuelve a cargar el juego de datos de muestra, con sus colaboradores, marcas y la planilla de octubre cerrada. Lo que hayas cambiado se pierde en este navegador."
+            : "Se eliminan TODOS los colaboradores actuales (de todas tus empresas), junto con sus solicitudes, asistencias y boletas. La razón social, tus empresas y los parámetros se quedan. Esta acción no se puede deshacer."}
         </p>
         <div className="mt-4 flex justify-end gap-2">
           <Button tone="ghost" onClick={() => setConfirm(null)}>

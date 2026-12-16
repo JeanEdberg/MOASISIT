@@ -30,7 +30,7 @@ export type StatusFacts = {
   companyCount: number;
   /** Cuántos colaboradores existen hoy. */
   employeeCount: number;
-  /** true = todavía hay personas de ejemplo (Andes & Cacao) sin quitar. */
+  /** true = el dataset arrancó con el juego de personas de muestra y aún no se retiró. */
   hasDemoPeople: boolean;
   /** true = la app corre en producción (NODE_ENV=production). */
   isProduction: boolean;
@@ -127,9 +127,9 @@ export function buildStatusChecks(facts: StatusFacts): StatusCheck[] {
       id: "demo",
       title: "Datos de ejemplo presentes",
       detail:
-        'Todavía aparecen personas de ejemplo ("Andes & Cacao"). Son ficticias y sirven para recorrer el producto.',
+        "El sistema arrancó con un juego de colaboradores de muestra, con sus marcas y boletas. Antes de usar la app a diario conviene decidir si esos registros son reales: si lo son, consérvalos; si son de prueba, retíralos.",
       level: "warn",
-      fix: "Cuando estés listo, ve a Empresa → Quitar personas de ejemplo.",
+      fix: "Revisa la lista en Personas. Si son datos de prueba, ve a Empresa → Datos de ejemplo → Quitar personas de ejemplo. Ojo: se borran también sus asistencias, solicitudes y boletas, y no se puede deshacer.",
     });
   }
 
