@@ -120,7 +120,7 @@ function AttendancePage() {
         lede={
           data.viewer.mode === "colaborador"
             ? undefined
-            : "Jornada de 08:00 a 17:00 con 15 minutos de tolerancia. Las horas extra se reconocen solo al ingresar antes de las 07:00 o al salir después de las 17:15: las dos primeras van al 25% y el resto al 35%. El domingo y los feriados se reconocen solos."
+            : "Jornada de 08:00 a 17:00 con 15 minutos de tolerancia. Las horas extra se reconocen al ingresar antes de las 07:00 o al salir después de las 17:00: las dos primeras del día van al 25% y a partir de la tercera al 35%. El domingo y los feriados se reconocen solos."
         }
         actions={
           data.viewer.mode !== "colaborador" ? (
@@ -297,7 +297,7 @@ function AttendancePage() {
           </div>
           <Field
             label="Horas extra del día"
-            hint="Las 2 primeras al 25%, el resto al 35%. Si se deja en 0, se calculan solas: solo cuenta el ingreso antes de las 07:00 y la salida después de las 17:15."
+            hint="Las 2 primeras al 25%, el resto al 35%. Si se deja en 0, se calculan solas: cuenta el ingreso antes de las 07:00 y la salida después de las 17:00."
           >
             <input className={fieldClass} inputMode="decimal" value={form.extra} onChange={(e) => setForm({ ...form, extra: e.target.value })} />
           </Field>

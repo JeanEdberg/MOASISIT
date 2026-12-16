@@ -44,11 +44,32 @@ test("entrar antes de las 07:00 sí genera hora extra", () => {
   assert.equal(overtimeHoursOf("06:30", "17:00").early, 0.5);
 });
 
-test("salir después de las 17:15 genera hora extra; hasta esa hora no", () => {
-  assert.equal(isLateDeparture("17:15"), false);
-  assert.equal(isLateDeparture("17:16"), true);
-  assert.equal(overtimeHoursOf("08:00", "17:15").total, 0);
-  assert.equal(overtimeHoursOf("08:00", "18:15").late, 1);
+test("salir después de las 17:00 genera hora extra; hasta esa hora no", () => {
+  assert.equal(isLateDeparture("17:00"), false);
+  assert.equal(isLateDeparture("17:01"), true);
+  assert.equal(overtimeHoursOf("08:00", "17:00").total, 0);
+  assert.equal(overtimeHoursOf("08:00", "18:00").late, 1);
+});
+
+test("casos de la norma: 2 primeras horas al 25% y desde la tercera al 35%", () => {
+  // D.S. 007-2002-TR, art. 9. Los cuatro casos del reglamento interno de INMOA.
+  const tramos = (checkIn: string, checkOut: string) => {
+    const { total } = overtimeHoursOf(checkIn, checkOut);
+    return {
+      total,
+      extra25: Math.min(2, total),
+      extra35: Math.max(0, total - 2),
+    };
+  };
+
+  // 08:00–19:00: 2 h después de las 17:00, ambas al 25%.
+  assert.deepEqual(tramos("08:00", "19:00"), { total: 2, extra25: 2, extra35: 0 });
+  // 06:00–18:00: 1 h antes de las 07:00 + 1 h después de las 17:00 = 2 h al 25%.
+  assert.deepEqual(tramos("06:00", "18:00"), { total: 2, extra25: 2, extra35: 0 });
+  // 08:00–20:00: 3 h después de las 17:00 → 2 al 25% y 1 al 35%.
+  assert.deepEqual(tramos("08:00", "20:00"), { total: 3, extra25: 2, extra35: 1 });
+  // 06:00–19:00: 1 h antes de las 07:00 + 2 h después de las 17:00 → 2 al 25% y 1 al 35%.
+  assert.deepEqual(tramos("06:00", "19:00"), { total: 3, extra25: 2, extra35: 1 });
 });
 
 test("tolerancia de ingreso: hasta las 08:15 no es tardanza", () => {
@@ -60,10 +81,10 @@ test("tolerancia de ingreso: hasta las 08:15 no es tardanza", () => {
 });
 
 test("la marcación guarda los tramos 25% y 35% según las horas calculadas", () => {
-  // 06:00 a 20:00 = 1 h de ingreso + 2.75 h de salida = 3.75 h extra.
+  // 06:00 a 20:00 = 1 h de ingreso + 3 h de salida = 4 h extra.
   const row = save(mark({ checkIn: "06:00", checkOut: "20:00" }));
   assert.equal(row.extra25, 2);
-  assert.equal(row.extra35, 1.8);
+  assert.equal(row.extra35, 2);
   assert.equal(row.kind, "presente");
 });
 
@@ -87,7 +108,7 @@ test("una falta no genera horas extra", () => {
 });
 
 test("las horas extra nunca superan el tiempo realmente marcado", () => {
-  // Entrar 17:59 y salir 18:00 es un minuto de trabajo, no 45 de extra.
+  // Entrar 17:59 y salir 18:00 es un minuto de trabajo, no una hora de extra.
   assert.equal(overtimeHoursOf("17:59", "18:00").total, 1 / 60);
   // Entrar 06:00 y salir 06:05 son cinco minutos, no una hora.
   assert.equal(overtimeHoursOf("06:00", "06:05").early, 5 / 60);
@@ -102,11 +123,11 @@ test("una marcación incompleta o invertida no genera horas extra", () => {
 });
 
 test("un turno largo suma solo el tiempo fuera de la jornada ordinaria", () => {
-  // 06:00–20:00 = 1 h antes de las 07:00 + 2.75 h después de las 17:15.
+  // 06:00–20:00 = 1 h antes de las 07:00 + 3 h después de las 17:00.
   const { early, late, total } = overtimeHoursOf("06:00", "20:00");
   assert.equal(early, 1);
-  assert.equal(late, 2.75);
-  assert.equal(total, 3.75);
+  assert.equal(late, 3);
+  assert.equal(total, 4);
 });
 
 test("las marcaciones de muestra son coherentes con la regla de tardanza y extra", () => {

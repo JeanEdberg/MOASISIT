@@ -303,7 +303,7 @@ export function applyHrAction(data: HrData, action: HrAction): HrData {
 
 /**
  * Jornada INMOA 08:00–17:00. Las horas extra se reconocen solo al ingreso antes
- * de las 07:00 y a la salida después de las 17:15 (ver `schedule.ts`); la
+ * de las 07:00 y a la salida después de las 17:00 (ver `schedule.ts`); la
  * tardanza se marca al superar los 15 minutos de tolerancia.
  *
  * Si RR.HH. declaró horas extra a mano en la marcación, ese registro manda y no

@@ -5,10 +5,11 @@
  * cálculo de adicionales (`additionals.ts`) y las vistas de asistencia, para que
  * las tres no puedan discrepar de la misma regla.
  *
- * Horas extra:
- * - Ingreso: solo cuenta como extra lo trabajado ANTES de las 07:00. Entrar
- *   entre 07:00 y 08:00 es parte del margen normal de llegada.
- * - Salida: solo cuenta lo trabajado DESPUÉS de las 17:15.
+ * Horas extra (D.S. 007-2002-TR, art. 9: las dos primeras horas del día van al
+ * 25% y las siguientes al 35%):
+ * - Ingreso: cuenta como extra lo trabajado antes de las 07:00. Entrar entre
+ *   07:00 y 08:00 es parte del margen normal de llegada.
+ * - Salida: cuenta como extra lo trabajado después de las 17:00.
  *
  * Tardanza: se cuenta desde las 08:00, con 15 minutos de tolerancia. Entrar
  * hasta las 08:15 no es tardanza; a partir de ahí se descuentan los minutos
@@ -21,10 +22,10 @@ export const SHIFT_START_MIN = 8 * 60;
 export const SHIFT_END_MIN = 17 * 60;
 /** Tolerancia de ingreso: hasta las 08:15 no hay tardanza. */
 export const ARRIVAL_TOLERANCE_MIN = 15;
-/** Ingreso anterior a esta hora (07:00) genera hora extra. */
+/** Ingreso anterior a esta hora (07:00) cuenta como hora extra. */
 export const EXTRA_IN_BEFORE_MIN = 7 * 60;
-/** Salida posterior a esta hora (17:15) genera hora extra. */
-export const EXTRA_OUT_AFTER_MIN = 17 * 60 + 15;
+/** Salida posterior al fin de jornada (17:00) cuenta como hora extra. */
+export const EXTRA_OUT_AFTER_MIN = SHIFT_END_MIN;
 
 /** Convierte "HH:MM" a minutos desde medianoche; null si no es una hora válida. */
 export function minutesOf(hhmm: string): number | null {
@@ -42,7 +43,7 @@ export function isEarlyArrival(checkIn: string): boolean {
   return inMin !== null && inMin < EXTRA_IN_BEFORE_MIN;
 }
 
-/** ¿La hora de salida califica para hora extra (después de las 17:15)? */
+/** ¿La hora de salida califica para hora extra (después de las 17:00)? */
 export function isLateDeparture(checkOut: string): boolean {
   const outMin = minutesOf(checkOut);
   return outMin !== null && outMin > EXTRA_OUT_AFTER_MIN;
@@ -68,7 +69,7 @@ export function lateMinutesOf(checkIn: string): number {
 
 /**
  * Horas extra de una marcación, separadas por tramo. El tramo de ingreso suma
- * lo trabajado antes de las 07:00; el de salida, lo posterior a las 17:15. La
+ * lo trabajado antes de las 07:00; el de salida, lo posterior a las 17:00. La
  * primera hora extra del día va al 25% y las siguientes al 35%, sin importar de
  * qué tramo provengan.
  *
