@@ -8,6 +8,30 @@ Nunca en el chat, ni en capturas, ni en el repositorio.
 
 ---
 
+## CAMINO RÁPIDO (recomendado) — 3 minutos
+
+La integración oficial de Neon en Vercel crea la base **y** pone la variable
+`DATABASE_URL` sola, con la cadena agrupada correcta. Te ahorra copiar y pegar
+el secreto.
+
+1. **https://vercel.com** → tu proyecto **MOASISIT**.
+2. Pestaña **Storage** → **Create Database** (o **Marketplace**) → elige
+   **Neon**.
+3. Elige el plan **Free**, región cercana (p. ej. `us-east-1`) y confirma
+   **Create**.
+4. En **Connect to Project**, deja el proyecto MOASISIT y marca
+   **Production**, **Preview** y **Development**.
+5. Deja **Sensitive** activado y **no** pongas prefijo.
+6. Confirma **Connect**. Vercel inyecta `DATABASE_URL` por su cuenta.
+7. Ve a **Deployments** → último despliegue → **⋯** → **Redeploy**
+   (desmarca "Use existing build cache").
+8. Cuando quede en **Ready** (verde), salta a la **PARTE C** (verificar).
+
+Si ya tienes una base creada en console.neon.tech y prefieres usarla, sigue la
+PARTE A y la PARTE B de abajo.
+
+---
+
 ## PARTE A — Obtener la credencial en Neon
 
 ### A1. Entrar a Neon
@@ -168,12 +192,52 @@ animado). Espera sin cerrar. Cuando termine debe pasar a **Ready** (verde).
 4. Contraseña: la que pusiste en `MOASIST_ADMIN_PASSWORD`.
 5. Al entrar, el sistema te pedirá **cambiar la contraseña**: elige una nueva y
    guárdala.
-6. Entra a **Personas**: verás los datos de ejemplo. Para empezar de cero:
-   **Empresa → Quitar personas de ejemplo**.
+6. Entra a **Personas**: verás los colaboradores que trae la app de fábrica.
+   **No los borres todavía**: primero confirma en la PARTE C que la base quedó
+   conectada.
+
+> ⚠️ **Cuidado con "Empresa → Quitar personas de ejemplo"**: borra a **todos**
+> los colaboradores actuales (de todas tus empresas) con sus marcas, solicitudes
+> y boletas, y no se puede deshacer. Úsalo solo si esos registros son de prueba.
 
 **⏸️ PAUSA 12 (prueba final de persistencia)** — Cierra la pestaña, espera 1
 minuto, vuelve a entrar y revisa que **tus datos siguen ahí**. Si es así, la
 base de datos ya está funcionando de forma real y **los datos ya no se borran**.
+
+---
+
+## PARTE C — Confirmar que quedó conectado (sin adivinar)
+
+Haz **una** de estas dos comprobaciones. La primera es la más fácil.
+
+### C1. Mirar el panel de la propia app
+1. Entra como Administración.
+2. Ve a **Empresa** → sección **Puesta en marcha** → **Ver detalle**.
+3. Busca el punto **"Base de datos permanente"**:
+   - Si dice **Listo** y *"Tus datos se guardan en la nube y no se borran al
+     reiniciar ni al desplegar"* → **quedó conectada**.
+   - Si dice **Importante** y *"los datos viven solo en memoria"* → **no** se
+     aplicó la variable. Revisa que `DATABASE_URL` exista en
+     **Settings → Environment Variables** con Production marcado, y haz
+     **Redeploy**.
+
+### C2. Mirar las tablas en Neon (opcional)
+1. **https://console.neon.tech** → tu proyecto → pestaña **Tables**.
+2. Deben aparecer: **`hr_dataset`**, **`hr_credential`**, **`hr_session`** y
+   **`_migrations`**.
+
+Si aparece esa lista, el despliegue creó el esquema solo. No hay que ejecutar
+nada a mano.
+
+### C3. Entregar los PIN a tus colaboradores
+Los PIN se generan solos al crear la base y **no se guardan en texto legible**.
+Por eso, si perdiste el listado inicial, haz esto por cada persona:
+
+1. Entra como Administración → **Personas**.
+2. Abre la ficha del colaborador.
+3. Pulsa **Generar PIN**. Aparece **una sola vez** en pantalla: cópialo y
+   entrégaselo en privado.
+4. La persona entra con su DNI y ese PIN, y el sistema le exige cambiarlo.
 
 ---
 
