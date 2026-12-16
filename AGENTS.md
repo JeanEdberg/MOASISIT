@@ -486,6 +486,25 @@ Nitro + Tailwind; deploys to Vercel. Repo `JeanEdberg/MOASISIT`, branch `main`.
 
   If no write token is at hand, fall back to the bundle/patch handoff below.
 
+### Jornada y horas extra (regla única, no tocar sin pedido)
+
+`src/lib/hr/schedule.ts` es la única fuente de verdad; `actions.ts` (al guardar
+la marcación), `additionals.ts` y las vistas de asistencia la consumen. Jornada
+INMOA **08:00–17:00**, tolerancia de ingreso 15 min (solo afecta a la tardanza).
+
+- **Hora extra = lo trabajado antes de las 07:00 + lo trabajado después de las
+  17:00.** La tolerancia de 15 min NO recorta las horas extra: salir 19:00 son
+  2 h, no 1,75 h. (Bug corregido en `d8eb850`: el umbral de salida era 17:15.)
+- **Sobretasa por acumulado del día**, nunca por franja horaria: las **2
+  primeras horas extra del día al 25%** y **desde la 3.ª al 35%** (D.S.
+  007-2002-TR, art. 9). El split vive en `normalizeAttendance` (`actions.ts`):
+  `extra25 = min(2, total)`, `extra35 = max(0, total - 2)`.
+- Casos de referencia (en `schedule.test.ts`): 08:00–19:00 = 2 h al 25%;
+  06:00–18:00 = 2 h al 25%; 08:00–20:00 = 2 al 25% + 1 al 35%;
+  06:00–19:00 = 2 al 25% + 1 al 35%.
+- Las horas extra declaradas a mano por RR.HH. mandan sobre el cálculo
+  automático. Las boletas ya congeladas (`snapshots`) no se recalculan.
+
 ## Handoff between sessions (no-push environments)
 
 Each conversation runs in its **own container**: a chat does **not** see commits
