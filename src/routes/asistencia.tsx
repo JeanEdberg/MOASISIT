@@ -30,6 +30,8 @@ function AttendancePage() {
   const removeAttendance = useHr((s) => s.removeAttendance);
   const reviewRestMark = useHr((s) => s.reviewRestMark);
   const admin = isCompanyAdmin(data.viewer.mode);
+  // El colaborador ve su propia asistencia sin las etiquetas de domingo/feriado.
+  const isSelf = data.viewer.mode === "colaborador";
   const people = useMemo(
     () => visibleEmployees(data.employees, data.viewer).filter((e) => e.status === "activo"),
     [data.employees, data.viewer],
@@ -201,7 +203,7 @@ function AttendancePage() {
             <thead className="text-muted">
               <tr>
                 <th className="px-4 py-3 font-medium">Fecha</th>
-                <th className="px-4 py-3 font-medium">Día</th>
+                {!isSelf ? <th className="px-4 py-3 font-medium">Día</th> : null}
                 <th className="px-4 py-3 font-medium">Colaborador</th>
                 <th className="px-4 py-3 font-medium">Estado</th>
                 <th className="px-4 py-3 font-medium">Horario</th>
@@ -212,24 +214,26 @@ function AttendancePage() {
             <tbody>
               {marks.map((m) => {
                 const who = data.employees.find((e) => e.id === m.employeeId);
-                const rest = isRestDay(m.date);
-                const restLabel = restDayLabel(m.date);
+                const rest = !isSelf && isRestDay(m.date);
+                const restLabel = isSelf ? null : restDayLabel(m.date);
                 return (
                   <tr
                     key={m.id}
                     className={`border-t border-line ${rest ? "bg-danger-soft" : ""}`}
                   >
                     <td className={`px-4 py-3 ${rest ? "font-semibold text-danger" : ""}`}>{shortDate(m.date)}</td>
-                    <td className="px-4 py-3">
-                      {restLabel ? (
-                        <Badge tone="danger">
-                          <CalendarOff className="mr-1 size-3.5" aria-hidden />
-                          {restLabel}
-                        </Badge>
-                      ) : (
-                        <span className="text-muted">—</span>
-                      )}
-                    </td>
+                    {!isSelf ? (
+                      <td className="px-4 py-3">
+                        {restLabel ? (
+                          <Badge tone="danger">
+                            <CalendarOff className="mr-1 size-3.5" aria-hidden />
+                            {restLabel}
+                          </Badge>
+                        ) : (
+                          <span className="text-muted">—</span>
+                        )}
+                      </td>
+                    ) : null}
                     <td className="px-4 py-3">{who ? fullName(who) : "—"}</td>
                     <td className="px-4 py-3">
                       <Badge tone={m.kind === "falta" ? "danger" : m.kind === "tardanza" ? "warn" : "ok"}>

@@ -12,7 +12,6 @@ export const VERSES: ReadonlyArray<readonly [string, string]> = [
   ["Génesis 28:15", "He aquí, yo estoy contigo, y te guardaré por dondequiera que fueres, y volveré a traerte a esta tierra; porque no te dejaré hasta que haya hecho lo que te he dicho."],
   ["Génesis 39:2", "Mas Yahvé estaba con José, y fue varón próspero; y estaba en la casa de su amo el egipcio."],
   ["Éxodo 14:14", "Yahvé peleará por vosotros, y vosotros estaréis quietos."],
-  ["Éxodo 33:14", "Y Yahvé le respondió: Mi presencia irá contigo, y te daré descanso."],
   ["Deuteronomio 31:6", "Sé fuerte y valiente. No les tengas miedo ni temor, porque el mismo Yahvé, tu Dios, es quien va contigo. Él no te fallará ni te abandonará”."],
   ["Deuteronomio 31:8", "El mismo Yahvé es quien va delante de ustedes. Él estará con ustedes. No te fallará ni te abandonará. No tengas miedo. No te desanimes."],
   ["Deuteronomio 8:18", "Pero te acordarás de Yahvé, tu Dios, porque es él quien te da el poder para conseguir riquezas, para que confirme su pacto que juró a tus padres, como es hoy."],

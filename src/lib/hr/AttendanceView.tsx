@@ -2,7 +2,7 @@ import { AlertTriangle, BookOpen, CalendarOff, CheckCircle2, LogIn, LogOut, MapP
 import { useEffect, useState } from "react";
 import { AlertBanner, Badge, Button, Card, SectionHeading } from "@/components/ui";
 import { WORK_MODE_LABEL, nowTimeIso, todayIso } from "@/lib/hr/format";
-import { holidayName, isSunday } from "@/lib/hr/holidays";
+import { isRestDay } from "@/lib/hr/holidays";
 import { useHr } from "@/lib/hr/store";
 import type { Attendance } from "@/lib/hr/types";
 import { dailyVerse } from "@/lib/hr/verses";
@@ -30,7 +30,8 @@ export function AttendanceView() {
   const [pendientes, setPendientes] = useState<Attendance[]>([]);
 
   const hoyStr = todayIso();
-  const restLabel = holidayName(hoyStr) ? `feriado (${holidayName(hoyStr)})` : isSunday(hoyStr) ? "domingo" : null;
+  // El colaborador no ve el motivo: solo que su marca pasará por revisión.
+  const isRest = isRestDay(hoyStr);
 
   useEffect(() => {
     let vigente = true;
@@ -161,9 +162,9 @@ export function AttendanceView() {
           : "Tu modalidad registra la marcación sin exigir ubicación física."}
       </p>
 
-      {restLabel ? (
-        <AlertBanner tone="warn" icon={CalendarOff} className="mt-4" title={`Hoy es ${restLabel}`}>
-          Si marcas, RR.HH. recibirá una alerta y verificará tu asistencia.
+      {isRest ? (
+        <AlertBanner tone="warn" icon={CalendarOff} className="mt-4" title="Marcación sujeta a revisión">
+          Si marcas hoy, RR.HH. revisará tu asistencia antes de validarla.
         </AlertBanner>
       ) : null}
 
