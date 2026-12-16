@@ -85,3 +85,45 @@ test("una falta no genera horas extra", () => {
   assert.equal(row.extra25, 0);
   assert.equal(row.extra35, 0);
 });
+
+test("las horas extra nunca superan el tiempo realmente marcado", () => {
+  // Entrar 17:59 y salir 18:00 es un minuto de trabajo, no 45 de extra.
+  assert.equal(overtimeHoursOf("17:59", "18:00").total, 1 / 60);
+  // Entrar 06:00 y salir 06:05 son cinco minutos, no una hora.
+  assert.equal(overtimeHoursOf("06:00", "06:05").early, 5 / 60);
+  // Media jornada de mañana: 06:00–07:00 sí es una hora completa.
+  assert.equal(overtimeHoursOf("06:00", "07:00").early, 1);
+});
+
+test("una marcación incompleta o invertida no genera horas extra", () => {
+  assert.equal(overtimeHoursOf("08:00", "").total, 0);
+  assert.equal(overtimeHoursOf("", "17:30").total, 0);
+  assert.equal(overtimeHoursOf("18:00", "08:00").total, 0);
+});
+
+test("un turno largo suma solo el tiempo fuera de la jornada ordinaria", () => {
+  // 06:00–20:00 = 1 h antes de las 07:00 + 2.75 h después de las 17:15.
+  const { early, late, total } = overtimeHoursOf("06:00", "20:00");
+  assert.equal(early, 1);
+  assert.equal(late, 2.75);
+  assert.equal(total, 3.75);
+});
+
+test("las marcaciones de muestra son coherentes con la regla de tardanza y extra", () => {
+  const data = createDemo();
+  // Normalizar el dataset completo una vez alcanza: el normalizador es por fila.
+  const normalizado = applyHrAction(data, {
+    type: "upsertAttendance",
+    row: { ...data.attendance[0]!, checkIn: "08:00", checkOut: "17:00" },
+  });
+  for (const row of normalizado.attendance) {
+    const esperado = isLateArrival(row.checkIn) ? "tardanza" : "presente";
+    assert.equal(row.kind, esperado, `${row.date} (${row.checkIn}) tiene un estado que no corresponde`);
+    const { total } = overtimeHoursOf(row.checkIn, row.checkOut);
+    assert.equal(
+      row.extra25 + row.extra35,
+      Math.round(total * 10) / 10,
+      `${row.date} (${row.checkIn}–${row.checkOut}) muestra horas extra distintas a la regla`,
+    );
+  }
+});

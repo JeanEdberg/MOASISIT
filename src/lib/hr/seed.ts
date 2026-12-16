@@ -668,8 +668,8 @@ function buildAttendance(employees: Employee[]): Attendance[] {
         companyId: emp.companyId,
         date,
         kind: "presente",
-        checkIn: "08:30",
-        checkOut: "18:00",
+        checkIn: "08:00",
+        checkOut: "17:00",
         extra25: 0,
         extra35: 0,
       });

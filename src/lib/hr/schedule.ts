@@ -68,14 +68,26 @@ export function lateMinutesOf(checkIn: string): number {
 
 /**
  * Horas extra de una marcación, separadas por tramo. El tramo de ingreso suma
- * todo lo trabajado antes de las 07:00; el de salida, todo lo posterior a las
- * 17:15. La primera hora extra del día va al 25% y las siguientes al 35%, sin
- * importar de qué tramo provengan.
+ * lo trabajado antes de las 07:00; el de salida, lo posterior a las 17:15. La
+ * primera hora extra del día va al 25% y las siguientes al 35%, sin importar de
+ * qué tramo provengan.
+ *
+ * Cada tramo se recorta a la presencia real: solo cuenta el tiempo que la
+ * persona efectivamente estuvo marcada dentro de la ventana. Sin ese recorte,
+ * entrar a las 17:59 y salir a las 18:00 acreditaba 45 minutos extra por un
+ * minuto trabajado.
  */
 export function overtimeHoursOf(checkIn: string, checkOut: string): { early: number; late: number; total: number } {
   const inMin = minutesOf(checkIn);
   const outMin = minutesOf(checkOut);
-  const early = inMin !== null && inMin < EXTRA_IN_BEFORE_MIN ? (EXTRA_IN_BEFORE_MIN - inMin) / 60 : 0;
-  const late = outMin !== null && outMin > EXTRA_OUT_AFTER_MIN ? (outMin - EXTRA_OUT_AFTER_MIN) / 60 : 0;
+  // Sin ambas horas, o con la salida antes del ingreso, no hay jornada que medir.
+  if (inMin === null || outMin === null || outMin < inMin) return { early: 0, late: 0, total: 0 };
+
+  const earlyEnd = Math.min(EXTRA_IN_BEFORE_MIN, outMin);
+  const early = earlyEnd > inMin ? (earlyEnd - inMin) / 60 : 0;
+
+  const lateStart = Math.max(EXTRA_OUT_AFTER_MIN, inMin);
+  const late = outMin > lateStart ? (outMin - lateStart) / 60 : 0;
+
   return { early, late, total: early + late };
 }
