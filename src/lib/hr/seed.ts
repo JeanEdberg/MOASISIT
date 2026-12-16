@@ -1,24 +1,20 @@
+import { dayBefore, eachDay, periodBounds } from "@/lib/hr/absences";
 import { vacationBalance, vacationEarned, livePayslips } from "@/lib/hr/calc";
 import { DEFAULT_FIFTH_CATEGORY } from "@/lib/hr/fifth";
+import { currentPeriod, todayIso } from "@/lib/hr/format";
+import { isRestDay } from "@/lib/hr/holidays";
 import { catalogInsurers } from "@/lib/hr/insurers";
 import { RMV_CURRENT } from "@/lib/hr/rmv";
 import { UIT_CURRENT } from "@/lib/hr/uit";
-import type {
-  Attendance,
-  Company,
-  DocItem,
-  Employee,
-  HrData,
-  TimeRequest,
-} from "@/lib/hr/types";
+import type { Attendance, Company, DocItem, Employee, HrData, TimeRequest } from "@/lib/hr/types";
 
 /**
- * Fecha de referencia de la DEMO. Los datos de ejemplo (asistencia de la
- * primera semana de noviembre, planilla de octubre) son fijos, así que el seed
- * se ancla a este día para ser determinista y no depender del calendario real.
- * Las personas de ejemplo se quitan con "Quitar personas de ejemplo".
+ * El historial de vacaciones se ajusta contra la fecha real de instalación para
+ * que los saldos de la demo coincidan con TARGET_BALANCE. La asistencia de
+ * ejemplo es relativa al mes en curso (ver `buildAttendance`). Las personas de
+ * ejemplo se quitan con "Quitar personas de ejemplo".
  */
-const DEMO_TODAY = "2026-11-08";
+const demoAsOf = (): string => todayIso();
 
 const DEMO_DOMAIN = "@inmoa.pe";
 
@@ -149,7 +145,11 @@ function person(partial: Omit<Employee, "fifthCategory"> & { fifthCategory?: boo
   // Afecto a quinta por defecto en el régimen general; los practicantes y el
   // régimen especial quedan fuera. El cálculo igual devuelve 0 si la renta
   // proyectada no supera la deducción fija.
-  return { isDemo: true, fifthCategory: partial.fifthCategory ?? partial.regime === "general", ...partial };
+  return {
+    isDemo: true,
+    fifthCategory: partial.fifthCategory ?? partial.regime === "general",
+    ...partial,
+  };
 }
 
 const INMOA = companies[0]!;
@@ -190,7 +190,12 @@ function buildPeople(): Employee[] {
       healthInsurance: "eps",
       healthHistory: [
         { from: "2026-01-01", healthInsurance: "essalud", note: "Cobertura de ingreso" },
-        { from: "2026-09-01", healthInsurance: "eps", epsInsurerId: "inmoa-eps-sanitas", note: "Alta en EPS" },
+        {
+          from: "2026-09-01",
+          healthInsurance: "eps",
+          epsInsurerId: "inmoa-eps-sanitas",
+          note: "Alta en EPS",
+        },
       ],
       epsInsurerId: "inmoa-eps-sanitas",
       sctrInsurerId: "inmoa-sctr-pacifico",
@@ -236,7 +241,12 @@ function buildPeople(): Employee[] {
       healthInsurance: "eps",
       healthHistory: [
         { from: "2025-12-01", healthInsurance: "essalud", note: "Cobertura de ingreso" },
-        { from: "2026-09-01", healthInsurance: "eps", epsInsurerId: "inmoa-eps-sanitas", note: "Alta en EPS" },
+        {
+          from: "2026-09-01",
+          healthInsurance: "eps",
+          epsInsurerId: "inmoa-eps-sanitas",
+          note: "Alta en EPS",
+        },
       ],
       epsInsurerId: "inmoa-eps-sanitas",
       sctrInsurerId: "inmoa-sctr-pacifico",
@@ -640,7 +650,7 @@ const TARGET_BALANCE: Record<string, number> = {
 
 function withHistory(employees: Employee[]): Employee[] {
   return employees.map((e) => {
-    const earned = vacationEarned(e, DEMO_TODAY);
+    const earned = vacationEarned(e, demoAsOf());
     const approved = requests
       .filter((r) => r.employeeId === e.id && r.kind === "vacaciones" && r.status === "aprobada")
       .reduce((sum, r) => {
@@ -657,19 +667,27 @@ function withHistory(employees: Employee[]): Employee[] {
 }
 
 function buildAttendance(employees: Employee[]): Attendance[] {
-  const days = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05", "2026-11-06"];
+  // La demo siembra el mes en curso desde el día 1 hasta ayer, para que la
+  // planilla por asistencia tenga días que evaluar. Un colaborador queda con una
+  // falta sin justificar para mostrar el descuento y el aviso de justificación.
+  const period = currentPeriod();
+  const { start } = periodBounds(period);
+  const until = dayBefore(todayIso()) > start ? dayBefore(todayIso()) : start;
+  const days = eachDay(start, until).filter((d) => !isRestDay(d));
   const rows: Attendance[] = [];
   for (const emp of employees) {
     if (emp.status !== "activo") continue;
+    const absentDay = emp.id === "e2" ? days[2] : null;
     for (const date of days) {
+      const absent = date === absentDay;
       rows.push({
         id: `${emp.id}-${date}`,
         employeeId: emp.id,
         companyId: emp.companyId,
         date,
-        kind: "presente",
-        checkIn: "08:00",
-        checkOut: "17:00",
+        kind: absent ? "falta" : "presente",
+        checkIn: absent ? "" : "08:00",
+        checkOut: absent ? "" : "17:00",
         extra25: 0,
         extra35: 0,
       });
@@ -731,12 +749,12 @@ export function createDemo(): HrData {
     let history = 0;
     for (let i = 0; i < 4; i++) {
       const draft = { ...e, vacationHistory: history };
-      const bal = vacationBalance(draft, requests, DEMO_TODAY);
-      history = Math.max(0, Math.round((history + (bal - target)) * 10) / 10);
+      const bal = vacationBalance(draft, requests, demoAsOf());
+      history = Math.max(0, Math.round((history + (bal - target)) * 100) / 100);
     }
     const draft = { ...e, vacationHistory: history };
-    const bal = vacationBalance(draft, requests, DEMO_TODAY);
-    history = Math.max(0, Math.round((history + (bal - target)) * 10) / 10);
+    const bal = vacationBalance(draft, requests, demoAsOf());
+    history = Math.max(0, Math.round((history + (bal - target)) * 100) / 100);
     return { ...e, vacationHistory: history };
   });
   const attendance = buildAttendance(tuned);

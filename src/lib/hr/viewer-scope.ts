@@ -1,4 +1,5 @@
 import { canSeeMoney, directReports, restrictAttachments } from "@/lib/hr/access";
+import { marksWindow } from "@/lib/hr/absences";
 import type { Company, Employee, HrData, Payslip, ViewerMode } from "@/lib/hr/types";
 
 /** The viewer context a filter needs: role, identity and active company. */
@@ -53,6 +54,10 @@ export function sanitizeForViewer(data: HrData, session: ViewerScope): HrData {
   }
 
   const companyAdditionals = inCompany(data.additionals ?? []);
+  const companyOverrides = inCompany(data.fullMonthOverrides ?? []);
+  // Ventana de uso de la app de TODA la empresa: el colaborador solo recibe sus
+  // propias marcas, y la planilla debe darle el mismo resultado que a RR.HH.
+  const attendanceWindow = marksWindow(companyAttendance);
 
   const base = {
     ...data,
@@ -64,6 +69,8 @@ export function sanitizeForViewer(data: HrData, session: ViewerScope): HrData {
     attendance: companyAttendance,
     documents: companyDocs,
     additionals: companyAdditionals,
+    fullMonthOverrides: companyOverrides,
+    attendanceWindow,
     snapshots: companySnapshots,
     viewer: { mode: role, employeeId, companyId },
   };
@@ -95,6 +102,7 @@ export function sanitizeForViewer(data: HrData, session: ViewerScope): HrData {
     attendance: companyAttendance.filter((a) => inView(a.employeeId)),
     documents: companyDocs.filter((d) => !d.employeeId || inView(d.employeeId)),
     additionals: companyAdditionals.filter((a) => inView(a.employeeId)),
+    fullMonthOverrides: companyOverrides.filter((o) => inView(o.employeeId)),
     snapshots,
   };
 }

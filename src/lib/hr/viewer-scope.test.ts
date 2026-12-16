@@ -2,6 +2,8 @@ import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import { activeCompanyId, sanitizeForViewer, type ViewerScope } from "./viewer-scope.ts";
 import { createDemo } from "./seed.ts";
+import { payslipsFor } from "./calc.ts";
+import { currentPeriod } from "./format.ts";
 
 const scope = (over: Partial<ViewerScope>): ViewerScope => ({
   role: "superadmin",
@@ -49,7 +51,10 @@ describe("sanitizeForViewer — alcance por empresa", () => {
 
   it("activeCompanyId cae a la primera empresa si la sesión apunta a una inexistente", () => {
     const full = createDemo();
-    assert.equal(activeCompanyId(full, { role: "superadmin", companyId: "no-existe" }), full.companies[0]!.id);
+    assert.equal(
+      activeCompanyId(full, { role: "superadmin", companyId: "no-existe" }),
+      full.companies[0]!.id,
+    );
   });
 
   it("el superadmin ve todos los colaboradores de su empresa (sin restricción)", () => {
@@ -70,10 +75,26 @@ describe("sanitizeForViewer — visibilidad de adjuntos", () => {
           ? {
               ...e,
               attachments: {
-                tRegistroAlta: { name: "alta.pdf", dataUrl: "data:application/pdf;base64,AA", date: "2026-01-01" },
-                contrato: { name: "contrato.pdf", dataUrl: "data:application/pdf;base64,BB", date: "2026-01-01" },
-                tRegistroBaja: { name: "baja.pdf", dataUrl: "data:application/pdf;base64,CC", date: "2026-01-01" },
-                liquidacion: { name: "liq.pdf", dataUrl: "data:application/pdf;base64,DD", date: "2026-01-01" },
+                tRegistroAlta: {
+                  name: "alta.pdf",
+                  dataUrl: "data:application/pdf;base64,AA",
+                  date: "2026-01-01",
+                },
+                contrato: {
+                  name: "contrato.pdf",
+                  dataUrl: "data:application/pdf;base64,BB",
+                  date: "2026-01-01",
+                },
+                tRegistroBaja: {
+                  name: "baja.pdf",
+                  dataUrl: "data:application/pdf;base64,CC",
+                  date: "2026-01-01",
+                },
+                liquidacion: {
+                  name: "liq.pdf",
+                  dataUrl: "data:application/pdf;base64,DD",
+                  date: "2026-01-01",
+                },
               },
             }
           : e,
@@ -93,7 +114,10 @@ describe("sanitizeForViewer — visibilidad de adjuntos", () => {
   it("el colaborador ve su T-Registro de alta y su contrato, pero no la baja ni la liquidación", () => {
     const full = withAttachments();
     const me = full.employees.find((e) => e.companyId === "inmoa")!;
-    const view = sanitizeForViewer(full, scope({ role: "colaborador", employeeId: me.id, companyId: "inmoa" }));
+    const view = sanitizeForViewer(
+      full,
+      scope({ role: "colaborador", employeeId: me.id, companyId: "inmoa" }),
+    );
     const mine = view.employees.find((e) => e.id === me.id)!;
     assert.ok(mine.attachments?.tRegistroAlta);
     assert.ok(mine.attachments?.contrato);
@@ -106,8 +130,69 @@ describe("sanitizeForViewer — visibilidad de adjuntos", () => {
     const boss = full.employees.find((e) => e.companyId === "inmoa")!;
     const report = { ...full.employees[1]!, managerId: boss.id, companyId: "inmoa" };
     const data = { ...full, employees: [boss, report, ...full.employees.slice(2)] };
-    const view = sanitizeForViewer(data, scope({ role: "jefatura", employeeId: boss.id, companyId: "inmoa" }));
+    const view = sanitizeForViewer(
+      data,
+      scope({ role: "jefatura", employeeId: boss.id, companyId: "inmoa" }),
+    );
     const seen = view.employees.find((e) => e.id === report.id);
     assert.equal(seen?.attachments, undefined);
+  });
+});
+
+describe("sanitizeForViewer — planilla por asistencia", () => {
+  const period = () => currentPeriod();
+
+  it("el colaborador y RR.HH. calculan la misma boleta", () => {
+    const full = createDemo();
+    const me = full.employees.find((e) => e.companyId === "inmoa" && e.id === "e2")!;
+    const asHr = payslipsFor(sanitizeForViewer(full, scope({ role: "rrhh" })), period());
+    const asMe = payslipsFor(
+      sanitizeForViewer(
+        full,
+        scope({ role: "colaborador", employeeId: me.id, companyId: "inmoa" }),
+      ),
+      period(),
+    );
+    const mine = asHr.find((s) => s.employeeId === me.id)!;
+    const seen = asMe.find((s) => s.employeeId === me.id)!;
+    assert.equal(mine.absentDays, 1);
+    assert.equal(seen.net, mine.net);
+    assert.equal(seen.absentDays, mine.absentDays);
+    assert.equal(seen.evaluatedDays, mine.evaluatedDays);
+  });
+
+  it("el mes completo que decide RR.HH. también llega al colaborador", () => {
+    const full = createDemo();
+    const me = full.employees.find((e) => e.companyId === "inmoa" && e.id === "e2")!;
+    const withOverride = {
+      ...full,
+      fullMonthOverrides: [{ companyId: "inmoa", employeeId: me.id, period: period() }],
+    };
+    const seen = payslipsFor(
+      sanitizeForViewer(
+        withOverride,
+        scope({ role: "colaborador", employeeId: me.id, companyId: "inmoa" }),
+      ),
+      period(),
+    ).find((s) => s.employeeId === me.id)!;
+    assert.equal(seen.fullMonth, true);
+    assert.equal(seen.absentDays, 0);
+  });
+
+  it("el colaborador no recibe el mes completo de otras personas", () => {
+    const full = createDemo();
+    const me = full.employees.find((e) => e.companyId === "inmoa")!;
+    const data = {
+      ...full,
+      fullMonthOverrides: [
+        { companyId: "inmoa", employeeId: "e2", period: period() },
+        { companyId: "inmoa", employeeId: "e3", period: period() },
+      ],
+    };
+    const view = sanitizeForViewer(
+      data,
+      scope({ role: "colaborador", employeeId: me.id, companyId: "inmoa" }),
+    );
+    assert.ok((view.fullMonthOverrides ?? []).every((o) => o.employeeId === me.id));
   });
 });

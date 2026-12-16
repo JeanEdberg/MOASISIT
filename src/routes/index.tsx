@@ -21,6 +21,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Shell } from "@/components/shell";
 import { DailyMotivation } from "@/components/daily-motivation";
+import { MissingDaysAlert } from "@/components/missing-days-alert";
 import { AlertBanner, Badge, Button, Card, ProgressBar, SectionHeading, StatCard } from "@/components/ui";
 import { canSeeMoney, visibleEmployees } from "@/lib/hr/access";
 import { ctsSemester, payslipsFor, vacationBalance, vacationPending } from "@/lib/hr/calc";
@@ -497,6 +498,7 @@ function ColaboradorDashboard() {
     <Shell>
       <SyncBanner />
       <DailyMotivation className="mb-4" />
+      <MissingDaysAlert className="mb-4" />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-sm text-clay">{periodLabel(period)} · Mi portal personal</p>

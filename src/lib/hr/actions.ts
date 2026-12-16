@@ -34,6 +34,7 @@ export type HrAction =
   | { type: "upsertAttendance"; row: Attendance }
   | { type: "removeAttendance"; date: string; employeeId?: string }
   | { type: "reviewRestMark"; id: string }
+  | { type: "setFullMonth"; employeeId: string; period: string; fullMonth: boolean }
   | { type: "upsertAdditional"; row: AdditionalEntry }
   | { type: "addDocument"; doc: DocItem }
   | { type: "signDocument"; id: string }
@@ -55,6 +56,7 @@ const RRHH_ONLY = new Set<HrAction["type"]>([
   "upsertAdditional",
   "removeAttendance",
   "reviewRestMark",
+  "setFullMonth",
   "addDocument",
   "signDocument",
   "closePeriod",
@@ -179,6 +181,7 @@ export function applyHrAction(data: HrData, action: HrAction): HrData {
         attendance: data.attendance.filter((a) => !demo.has(a.employeeId)),
         documents: data.documents.filter((d) => !d.employeeId || !demo.has(d.employeeId)),
         additionals: (data.additionals ?? []).filter((a) => !demo.has(a.employeeId)),
+        fullMonthOverrides: (data.fullMonthOverrides ?? []).filter((o) => !demo.has(o.employeeId)),
         snapshots: {},
       };
     }
@@ -212,6 +215,22 @@ export function applyHrAction(data: HrData, action: HrAction): HrData {
       const reviewed = new Set(data.reviewedRestMarks ?? []);
       reviewed.add(action.id);
       return { ...data, reviewedRestMarks: [...reviewed] };
+    }
+    case "setFullMonth": {
+      // El cálculo rápido de RR.HH. se guarda por persona y período: si se
+      // activa, la boleta liquida el mes completo; si se desactiva, vuelve a
+      // descontar los días sin justificar.
+      const list = (data.fullMonthOverrides ?? []).filter(
+        (o) => !(o.employeeId === action.employeeId && o.period === action.period),
+      );
+      if (action.fullMonth) {
+        list.push({
+          employeeId: action.employeeId,
+          companyId: data.employees.find((e) => e.id === action.employeeId)?.companyId ?? data.company.id,
+          period: action.period,
+        });
+      }
+      return { ...data, fullMonthOverrides: list };
     }
     case "upsertAdditional": {
       const row: AdditionalEntry = {
@@ -291,6 +310,7 @@ export function applyHrAction(data: HrData, action: HrAction): HrData {
         attendance: data.attendance.filter((a) => a.companyId !== action.companyId),
         documents: data.documents.filter((d) => d.companyId !== action.companyId),
         additionals: (data.additionals ?? []).filter((a) => a.companyId !== action.companyId),
+        fullMonthOverrides: (data.fullMonthOverrides ?? []).filter((o) => o.companyId !== action.companyId),
         snapshots,
       };
     }

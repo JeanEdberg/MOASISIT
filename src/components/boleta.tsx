@@ -40,7 +40,11 @@ export function BoletaView({
           <p className="font-display text-xl">{periodLabel(slip.period)}</p>
           <p className="text-xs text-muted">{employee.code}</p>
           {printable ? (
-            <Button tone="line" className="mt-2" onClick={() => exportPayslipPdf(slip, employee, company)}>
+            <Button
+              tone="line"
+              className="mt-2"
+              onClick={() => exportPayslipPdf(slip, employee, company)}
+            >
               Descargar PDF
             </Button>
           ) : null}
@@ -83,9 +87,29 @@ export function BoletaView({
             </p>
           ))}
           {slip.cappedPension ? (
-            <p className="mt-2 text-xs text-muted">La base AFP se topó en {pen(company.topeAfp)}.</p>
+            <p className="mt-2 text-xs text-muted">
+              La base AFP se topó en {pen(company.topeAfp)}.
+            </p>
           ) : null}
         </div>
+      ) : null}
+      {slip.evaluatedDays ? (
+        <p className="mt-4 rounded-md bg-surface-2 px-3 py-2 text-sm text-muted">
+          {slip.fullMonth ? (
+            <>Liquidado como mes completo: no se descontaron días por falta.</>
+          ) : (
+            <>
+              Días laborables evaluados: <span className="num">{slip.evaluatedDays}</span> ·{" "}
+              {slip.absentDays ? (
+                <>
+                  descontados: <span className="num">{slip.absentDays}</span>
+                </>
+              ) : (
+                <>sin faltas ni ausencias injustificadas.</>
+              )}
+            </>
+          )}
+        </p>
       ) : null}
       {slip.cts !== null ? (
         <p className="mt-4 text-sm">
@@ -94,7 +118,8 @@ export function BoletaView({
         </p>
       ) : null}
       <p className="mt-4 text-xs text-muted">
-        Estimación de referencia con los parámetros de la empresa. No es una boleta electrónica ni reemplaza el PLAME.
+        Estimación de referencia con los parámetros de la empresa. No es una boleta electrónica ni
+        reemplaza el PLAME.
       </p>
     </article>
   );

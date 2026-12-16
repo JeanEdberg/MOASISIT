@@ -137,7 +137,9 @@ test("las marcaciones de muestra son coherentes con la regla de tardanza y extra
     type: "upsertAttendance",
     row: { ...data.attendance[0]!, checkIn: "08:00", checkOut: "17:00" },
   });
-  for (const row of normalizado.attendance) {
+  // Las faltas no tienen horas que validar: la regla de tardanza y extra solo
+  // aplica a las marcas trabajadas.
+  for (const row of normalizado.attendance.filter((r) => r.kind !== "falta")) {
     const esperado = isLateArrival(row.checkIn) ? "tardanza" : "presente";
     assert.equal(row.kind, esperado, `${row.date} (${row.checkIn}) tiene un estado que no corresponde`);
     const { total } = overtimeHoursOf(row.checkIn, row.checkOut);

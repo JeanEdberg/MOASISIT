@@ -213,6 +213,25 @@ Nitro + Tailwind; deploys to Vercel. Repo `JeanEdberg/MOASISIT`, branch `main`.
   hacer `...data` y devolver sin filtrar `employees` deja al superadmin viendo
   las tres empresas mezcladas (bug corregido). El admin se siembra con rol
   **`superadmin`** (`ADMIN_ROLE`), que es el único que ve el selector de empresa.
+- **Planilla por asistencia** (`src/lib/hr/absences.ts`, módulo puro): cada día
+  laborable **sin marca** (o marcado como falta) descuenta en la boleta; se
+  recalcula con cada marcación. Domingos y feriados no son laborables (si se
+  trabajan se pagan en Adicionales). La ventana evaluada es la del uso real de
+  la app: desde el mayor de (día 1, fecha de ingreso, primera marca de la
+  **empresa**) hasta el menor de (fin de mes, cese, ayer, última marca de la
+  empresa). Por eso `sanitizeForViewer` inyecta `attendanceWindow` calculada con
+  las marcas de **toda la empresa**: el colaborador recibe solo sus marcas, y
+  sin esa ventana vería una boleta distinta a la de RR.HH. (hay test de paridad
+  en `viewer-scope.test.ts`). `fullMonthOverrides` permite a RR.HH. liquidar a
+  una persona por mes completo (acción `setFullMonth`, RR.HH.-only); el
+  override también se filtra por viewer. Nunca derivar la ventana de las marcas
+  de una sola persona.
+- **Seed relativo al calendario**: `buildAttendance` siembra el **mes en curso**
+  (día 1 → ayer, sin domingos/feriados) y deja una falta sin justificar en `e2`
+  para mostrar el descuento y el aviso "Justificar falta". El historial de
+  vacaciones se ajusta contra `todayIso()` para que los saldos coincidan con
+  `TARGET_BALANCE`. No volver a fijar fechas de demo hardcodeadas: la
+  presentación debe mostrar el mes real.
 - **Nombre corto de empresa**: `company.shortName` alimenta el saludo del
   inicio (`greeting`/`companyShortName` en `src/lib/hr/format.ts`): RR.HH. y
   superadmin ven "Hola, INMOA"; colaborador/jefatura ven su nombre de pila.

@@ -484,6 +484,14 @@ export type Payslip = {
   fifth: number;
   cts: number | null;
   cappedPension: boolean;
+  /**
+   * Días laborables evaluados del período (solo los días ya cerrados) y días no
+   * justificados que se descontaron. `fullMonth` indica que RR.HH. forzó el mes
+   * completo para esta persona, ignorando las ausencias.
+   */
+  evaluatedDays?: number;
+  absentDays?: number;
+  fullMonth?: boolean;
 };
 
 export type ViewerMode = "superadmin" | "rrhh" | "jefatura" | "colaborador";
@@ -527,5 +535,27 @@ export type HrData = {
   additionals?: AdditionalEntry[];
   /** Marcas en domingo/feriado que RR.HH. ya revisó (ids de asistencia). */
   reviewedRestMarks?: string[];
+  /**
+   * Cálculo rápido de RR.HH.: personas cuya planilla del período se liquida por
+   * mes completo, ignorando las ausencias (por ejemplo, cuando el colaborador
+   * olvidó marcar y no justificó la falta).
+   */
+  fullMonthOverrides?: FullMonthOverride[];
+  /**
+   * Primera y última marca de la empresa (no del viewer). La planilla la usa
+   * para saber en qué fechas la app estuvo en uso: así el colaborador, que solo
+   * recibe sus propias marcas, calcula lo mismo que RR.HH.
+   */
+  attendanceWindow?: AttendanceWindow;
   viewer: Viewer;
+};
+
+export type AttendanceWindow = { since: string | null; until: string | null };
+
+/** Período y persona que RR.HH. liquidó por mes completo (sin descuentos por falta). */
+export type FullMonthOverride = {
+  employeeId: string;
+  companyId: string;
+  /** Período de planilla `YYYY-MM`. */
+  period: string;
 };

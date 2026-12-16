@@ -1,4 +1,5 @@
 import { addMonths, differenceInCalendarDays, differenceInMonths } from "date-fns";
+import { absencesOf, marksWindow, type AbsenceDay } from "@/lib/hr/absences";
 import { benefitAlreadyPaid, vacationPaidThrough } from "@/lib/hr/benefits-paid";
 import { effectiveEndDateOf } from "@/lib/hr/cessation";
 import { fifthCategoryParamsOf, projectFifthCategory } from "@/lib/hr/fifth";
@@ -10,8 +11,10 @@ import { salaryForDate, salaryForPeriod } from "@/lib/hr/salary";
 import { uitForPeriod } from "@/lib/hr/uit";
 import type {
   Attendance,
+  AttendanceWindow,
   Company,
   Employee,
+  FullMonthOverride,
   PayLine,
   Payslip,
   Regime,
@@ -389,6 +392,22 @@ export type PayrollInput = {
   company: Company;
   attendance: Attendance[];
   snapshots: Record<string, Payslip[]>;
+  requests?: TimeRequest[];
+  /** RR.HH. puede asumir mes completo para una persona y período (ver `fullMonthOverrides`). */
+  fullMonthOverrides?: FullMonthOverride[];
+  /** Ventana de uso de la app según las marcas de la empresa (ver `absences.ts`). */
+  attendanceWindow?: AttendanceWindow;
+};
+
+export type PayslipOptions = {
+  /** Solicitudes aprobadas: justifican la ausencia de esos días. */
+  requests?: TimeRequest[];
+  /** Ignora las ausencias y liquida el mes completo (cálculo rápido de RR.HH.). */
+  ignoreAbsences?: boolean;
+  /** Hoy, para no juzgar el día en curso (se inyecta en pruebas). */
+  today?: string;
+  /** Ventana de uso de la app; si falta, se deriva de `attendance`. */
+  window?: AttendanceWindow;
 };
 
 export function calcPayslip(
@@ -396,6 +415,7 @@ export function calcPayslip(
   company: Company,
   period: string,
   attendance: Attendance[],
+  options: PayslipOptions = {},
 ): Payslip {
   const factor = payFactor(emp, period);
   const empty: Payslip = {
@@ -423,9 +443,16 @@ export function calcPayslip(
   const month = monthIndex(period);
   const year = Number(period.slice(0, 4));
   
-  // Integración automática de asistencias (faltas y tardanzas)
-  const marks = attendance.filter((a) => a.employeeId === emp.id && a.date.startsWith(period));
-  const faltas = marks.filter((a) => a.kind === "falta").length;
+  // Integración automática de asistencias: cada día laborable sin justificar
+  // (sin marca, o marcado como falta) se descuenta, y el cálculo se rehace con
+  // cada marcación. Los domingos y feriados no son días laborables: si se
+  // trabajan, se pagan aparte en Adicionales.
+  const absences = options.ignoreAbsences
+    ? { evaluated: 0, worked: 0, justified: 0, unjustified: [] as AbsenceDay[] }
+    : absencesOf(emp, period, attendance, options.requests ?? [], {
+        today: options.today,
+        window: options.window,
+      });
 
   // El sueldo es el vigente en el mes de la boleta (histórico de remuneraciones).
   const salary = salaryForPeriod(emp, period);
@@ -434,9 +461,10 @@ export function calcPayslip(
   // La asignación familiar usa la RMV vigente en el mes de la boleta.
   const af = emp.familyAllowance ? round2(rmvForPeriod(period) * 0.1 * factor) : 0;
 
-  // Descuento por faltas (proporcional a 30 días). Las horas extra, tardanzas y
-  // el trabajo en feriado/domingo NO entran a la planilla: se pagan y descuentan
-  // aparte, en la pestaña Adicionales.
+  // Descuento por días no justificados (proporcional a 30 días). Las horas
+  // extra, tardanzas y el trabajo en feriado/domingo NO entran a la planilla:
+  // se pagan y descuentan aparte, en la pestaña Adicionales.
+  const faltas = absences.unjustified.length;
   const faltaDiscount = Math.min(basic, round2((salary / 30) * faltas));
   const paidBasic = round2(basic - faltaDiscount);
 
@@ -461,7 +489,7 @@ export function calcPayslip(
   push("AF", "Asignación familiar", af, "ingreso");
   push("GRA", "Gratificación legal", grat, "ingreso");
   push("BON", "Bonificación extraordinaria", bonif, "ingreso");
-  push("FAL", faltas === 1 ? "Falta injustificada" : `Faltas injustificadas (${faltas})`, faltaDiscount, "descuento");
+  push("FAL", faltas === 1 ? "Falta injustificada (1 día)" : `Faltas injustificadas (${faltas} días)`, faltaDiscount, "descuento");
 
   const afecto = round2(paidBasic + af);
   let pensionBase = 0;
@@ -558,12 +586,37 @@ export function calcPayslip(
     fifth,
     cts,
     cappedPension,
+    evaluatedDays: absences.evaluated,
+    absentDays: faltas,
+    fullMonth: Boolean(options.ignoreAbsences),
   };
 }
 
-export function livePayslips(data: Pick<PayrollInput, "employees" | "company" | "attendance">, period: string): Payslip[] {
+export function livePayslips(
+  data: Pick<
+    PayrollInput,
+    "employees" | "company" | "attendance" | "requests" | "fullMonthOverrides" | "attendanceWindow"
+  >,
+  period: string,
+): Payslip[] {
+  const overrides = new Set(
+    (data.fullMonthOverrides ?? [])
+      .filter((o) => o.period === period)
+      .map((o) => o.employeeId),
+  );
+  // Ventana de uso de la app: la que trae el dataset si viene calculada por el
+  // servidor (visión de la empresa) o, si no, la de estas marcas. Nunca la de
+  // las marcas de un solo colaborador, que dejaría su boleta fuera de sintonía.
+  const ids = new Set(data.employees.map((e) => e.id));
+  const window = data.attendanceWindow ?? marksWindow(data.attendance.filter((a) => ids.has(a.employeeId)));
   return data.employees
-    .map((e) => calcPayslip(e, data.company, period, data.attendance))
+    .map((e) =>
+      calcPayslip(e, data.company, period, data.attendance, {
+        requests: data.requests ?? [],
+        window,
+        ignoreAbsences: overrides.has(e.id),
+      }),
+    )
     .filter((p) => p.factor > 0);
 }
 

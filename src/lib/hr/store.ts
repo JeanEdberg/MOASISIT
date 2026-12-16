@@ -68,6 +68,7 @@ type HrState = HrData & {
   upsertAttendance: (row: Attendance) => void;
   removeAttendance: (date: string, employeeId?: string) => void;
   reviewRestMark: (id: string) => void;
+  setFullMonth: (employeeId: string, period: string, fullMonth: boolean) => void;
   upsertAdditional: (row: AdditionalEntry) => void;
   addDocument: (doc: DocItem) => void;
   signDocument: (id: string) => void;
@@ -107,6 +108,7 @@ const EMPTY: HrData = {
   attendance: [],
   documents: [],
   additionals: [],
+  fullMonthOverrides: [],
   snapshots: {},
   viewer: { mode: "colaborador", employeeId: "", companyId: "" },
 };
@@ -261,6 +263,7 @@ export const useHr = create<HrState>()((set, get) => {
     upsertAttendance: (row) => run({ type: "upsertAttendance", row }),
     removeAttendance: (date, employeeId) => run({ type: "removeAttendance", date, employeeId }),
     reviewRestMark: (id) => run({ type: "reviewRestMark", id }),
+    setFullMonth: (employeeId, period, fullMonth) => run({ type: "setFullMonth", employeeId, period, fullMonth }),
     upsertAdditional: (row) => run({ type: "upsertAdditional", row }),
     addDocument: (doc) => run({ type: "addDocument", doc }),
     signDocument: (id) => run({ type: "signDocument", id }),
