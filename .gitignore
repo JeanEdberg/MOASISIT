@@ -4,9 +4,7 @@ node_modules/
 artifacts/
 
 # Sandbox runtime state
-.grok/preview.log
-.grok/preview.pid
-.grok/status
+.grok/
 
 # Environment / secrets — never commit real values
 .env
