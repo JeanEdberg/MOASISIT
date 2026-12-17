@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Shell } from "@/components/shell";
 import { Badge, Button, Card, Field, fieldClass, Modal, PageHeader, StatCard } from "@/components/ui";
 import { isCompanyAdmin, visibleEmployees } from "@/lib/hr/access";
+import { approvedDatesOf } from "@/lib/hr/absences";
 import { pendingRestDayMarks } from "@/lib/hr/dashboard";
 import { ATTENDANCE_LABEL, fullName, shortDate, todayIso } from "@/lib/hr/format";
 import { holidayName, isRestDay, isSunday } from "@/lib/hr/holidays";
@@ -54,7 +55,20 @@ function AttendancePage() {
     extra: "0",
   });
 
-  const faltas = marks.filter((m) => m.kind === "falta").length;
+  // Una falta justificada por RR.HH. ya no descuenta en la planilla: deja de
+  // contarse como falta aquí para no mostrar cifras que no cuadran con la boleta.
+  const justified = useMemo(() => {
+    const map = new Map<string, Set<string>>();
+    for (const m of marks) {
+      if (m.kind !== "falta" || map.has(m.employeeId)) continue;
+      map.set(m.employeeId, approvedDatesOf(data.requests, m.employeeId));
+    }
+    return map;
+  }, [marks, data.requests]);
+  const isJustified = (m: (typeof marks)[number]) =>
+    m.kind === "falta" && (justified.get(m.employeeId)?.has(m.date) ?? false);
+
+  const faltas = marks.filter((m) => m.kind === "falta" && !isJustified(m)).length;
   const tardanzas = marks.filter((m) => m.kind === "tardanza").length;
   const extras = marks.reduce((s, m) => s + m.extra25 + m.extra35, 0);
   // Avisos de asistencia en domingo/feriado sin verificar (alerta real a RR.HH.).
@@ -236,9 +250,13 @@ function AttendancePage() {
                     ) : null}
                     <td className="px-4 py-3">{who ? fullName(who) : "—"}</td>
                     <td className="px-4 py-3">
-                      <Badge tone={m.kind === "falta" ? "danger" : m.kind === "tardanza" ? "warn" : "ok"}>
-                        {ATTENDANCE_LABEL[m.kind]}
-                      </Badge>
+                      {isJustified(m) ? (
+                        <Badge tone="ok">Justificada</Badge>
+                      ) : (
+                        <Badge tone={m.kind === "falta" ? "danger" : m.kind === "tardanza" ? "warn" : "ok"}>
+                          {ATTENDANCE_LABEL[m.kind]}
+                        </Badge>
+                      )}
                     </td>
                     <td className="num px-4 py-3">{m.checkIn ? `${m.checkIn} – ${m.checkOut}` : "—"}</td>
                     <td className="num px-4 py-3">{m.extra25 + m.extra35 || "—"}</td>

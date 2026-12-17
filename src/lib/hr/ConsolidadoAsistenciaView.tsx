@@ -6,11 +6,11 @@ import { currentPeriod } from "./format";
 import { generarConsolidadoMensual } from "./reporteAsistencia";
 
 export function ConsolidadoAsistenciaView() {
-  const { employees, attendance, company, viewer } = useHr();
+  const { employees, attendance, company, viewer, requests } = useHr();
   const periodoActual = currentPeriod();
 
   const visibles = visibleEmployees(employees, viewer);
-  const reporte = generarConsolidadoMensual(visibles, attendance, periodoActual);
+  const reporte = generarConsolidadoMensual(visibles, attendance, periodoActual, requests);
 
   const exportarACSV = () => {
     const headers = ["DNI", "Colaborador", "Cargo", "Días Presente", "Tardanzas", "Faltas", "Horas Extra 25%", "Horas Extra 35%", "Total H.E."];

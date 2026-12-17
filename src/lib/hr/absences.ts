@@ -92,8 +92,14 @@ export function marksWindow(attendance: Attendance[]): AttendanceWindow {
   );
 }
 
-/** ¿Hay una solicitud aprobada que cubra esa fecha? */
-function coveredByApprovedRequest(
+/**
+ * ¿Hay una solicitud aprobada que cubra esa fecha?
+ *
+ * Es la fuente única de verdad para "ese día ya no descuenta": la usan tanto
+ * la planilla como los contadores de asistencia, para que RR.HH. y el
+ * colaborador nunca vean cifras distintas.
+ */
+export function isJustifiedByRequest(
   requests: TimeRequest[],
   employeeId: string,
   date: string,
@@ -102,6 +108,16 @@ function coveredByApprovedRequest(
     (r) =>
       r.employeeId === employeeId && r.status === "aprobada" && r.start <= date && date <= r.end,
   );
+}
+
+/** Fechas `YYYY-MM-DD` cubiertas por solicitudes aprobadas de un colaborador. */
+export function approvedDatesOf(requests: TimeRequest[], employeeId: string): Set<string> {
+  const dates = new Set<string>();
+  for (const r of requests) {
+    if (r.employeeId !== employeeId || r.status !== "aprobada") continue;
+    for (const date of eachDay(r.start.slice(0, 10), r.end.slice(0, 10))) dates.add(date);
+  }
+  return dates;
 }
 
 /**
@@ -143,13 +159,16 @@ export function absencesOf(
   for (const date of eachDay(start, end)) {
     if (isRestDay(date)) continue;
     const mark = byDate.get(date);
+    // La justificación aprobada manda sobre la marca: si RR.HH. aprobó el
+    // descanso, la falta registrada deja de descontar aunque la marca siga ahí.
+    const approved = isJustifiedByRequest(requests, emp.id, date);
     if (mark) {
       if (WORKED_KINDS.has(mark.kind)) worked += 1;
-      else if (JUSTIFIED_KINDS.has(mark.kind)) justified += 1;
+      else if (JUSTIFIED_KINDS.has(mark.kind) || approved) justified += 1;
       else if (mark.kind === "falta") unjustified.push({ date, reason: "falta" });
       continue;
     }
-    if (coveredByApprovedRequest(requests, emp.id, date)) justified += 1;
+    if (approved) justified += 1;
     else unjustified.push({ date, reason: "sin-marca" });
   }
 

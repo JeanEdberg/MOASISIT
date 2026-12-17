@@ -96,7 +96,10 @@ function AdminDashboard({ superadmin }: { superadmin: boolean }) {
     [data, period, people],
   );
   const totals = useMemo(() => payrollTotals(slips), [slips]);
-  const attendance = useMemo(() => attendanceSummary(data.attendance, period), [data.attendance, period]);
+  const attendance = useMemo(
+    () => attendanceSummary(data.attendance, period, data.requests),
+    [data.attendance, period, data.requests],
+  );
   const vac = useMemo(() => vacationSummary(active, data.requests, data.company), [active, data.requests, data.company]);
   const ending = useMemo(() => contractsExpiring(active, 120), [active]);
   const pending = data.requests.filter((r) => r.status === "pendiente" && people.some((e) => e.id === r.employeeId));
@@ -417,7 +420,10 @@ function JefaturaDashboard() {
   const period = currentPeriod();
   const people = visibleEmployees(data.employees, data.viewer).filter((e) => e.status === "activo");
   const me = data.employees.find((e) => e.id === data.viewer.employeeId);
-  const attendance = useMemo(() => attendanceSummary(data.attendance, period), [data.attendance, period]);
+  const attendance = useMemo(
+    () => attendanceSummary(data.attendance, period, data.requests),
+    [data.attendance, period, data.requests],
+  );
   const pending = data.requests.filter((r) => r.status === "pendiente" && people.some((e) => e.id === r.employeeId));
   const hello = greeting(data.viewer.mode, data.company, me ? me.names : null);
 
@@ -474,7 +480,10 @@ function ColaboradorDashboard() {
   const period = currentPeriod();
   const me = data.employees.find((e) => e.id === data.viewer.employeeId);
   const myMarks = useMemo(() => data.attendance.filter((a) => a.employeeId === me?.id), [data.attendance, me?.id]);
-  const attendance = useMemo(() => attendanceSummary(myMarks, period), [myMarks, period]);
+  const attendance = useMemo(
+    () => attendanceSummary(myMarks, period, data.requests),
+    [myMarks, period, data.requests],
+  );
   const slip = useMemo(
     () => (me ? (payslipsFor(data, period).find((p) => p.employeeId === me.id) ?? null) : null),
     [data, period, me],

@@ -1,4 +1,5 @@
 import { differenceInCalendarDays } from "date-fns";
+import { approvedDatesOf } from "@/lib/hr/absences";
 import { ctsSemester, gratuityAmount, vacationBalance, vacationPending, vacationTaken } from "@/lib/hr/calc";
 import { todayIso, parseDay, periodLabel } from "@/lib/hr/format";
 import { holidayName, isSunday } from "@/lib/hr/holidays";
@@ -22,16 +23,35 @@ export type AttendanceSummary = {
   total: number;
 };
 
-/** Resume las marcaciones de un conjunto de colaboradores en un periodo (YYYY-MM). */
-export function attendanceSummary(marks: Attendance[], period: string): AttendanceSummary {
+/**
+ * Resume las marcaciones de un conjunto de colaboradores en un periodo (YYYY-MM).
+ *
+ * Una falta cubierta por una solicitud aprobada ya no cuenta como falta: el
+ * descuento se anuló en la planilla y los contadores deben decir lo mismo.
+ */
+export function attendanceSummary(
+  marks: Attendance[],
+  period: string,
+  requests: TimeRequest[] = [],
+): AttendanceSummary {
   const ofPeriod = marks.filter((m) => m.date.startsWith(period));
+  const justified = new Map<string, Set<string>>();
+  const isJustified = (mark: Attendance) => {
+    let dates = justified.get(mark.employeeId);
+    if (!dates) {
+      dates = approvedDatesOf(requests, mark.employeeId);
+      justified.set(mark.employeeId, dates);
+    }
+    return dates.has(mark.date);
+  };
+  const counted = ofPeriod.filter((m) => !(m.kind === "falta" && isJustified(m)));
   return {
-    presente: ofPeriod.filter((m) => m.kind === "presente").length,
-    tardanza: ofPeriod.filter((m) => m.kind === "tardanza").length,
-    falta: ofPeriod.filter((m) => m.kind === "falta").length,
-    remoto: ofPeriod.filter((m) => m.kind === "remoto").length,
-    extraHours: ofPeriod.reduce((s, m) => s + m.extra25 + m.extra35, 0),
-    total: ofPeriod.length,
+    presente: counted.filter((m) => m.kind === "presente").length,
+    tardanza: counted.filter((m) => m.kind === "tardanza").length,
+    falta: counted.filter((m) => m.kind === "falta").length,
+    remoto: counted.filter((m) => m.kind === "remoto").length,
+    extraHours: counted.reduce((s, m) => s + m.extra25 + m.extra35, 0),
+    total: counted.length,
   };
 }
 

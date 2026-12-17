@@ -5,6 +5,8 @@ import { applyHrAction } from "@/lib/hr/actions";
 import { calcPayslip } from "@/lib/hr/calc";
 import { buildCompany } from "@/lib/hr/company";
 import { currentPeriod } from "@/lib/hr/format";
+import { attendanceSummary } from "@/lib/hr/dashboard";
+import { generarConsolidadoMensual } from "@/lib/hr/reporteAsistencia";
 import { createDemo } from "@/lib/hr/seed";
 import type { Attendance, Employee, TimeRequest } from "@/lib/hr/types";
 
@@ -260,4 +262,73 @@ test("el seed deja una falta para e2 en el mes en curso", () => {
     { window: marksWindow(data.attendance) },
   );
   assert.equal(slip.absentDays, 1);
+});
+
+test("una falta registrada deja de descontar cuando RR.HH. aprueba la justificación", () => {
+  // El colaborador faltó el 3 y RR.HH. aprobó después su descanso médico. La
+  // marca "falta" sigue en la asistencia, pero el día ya está justificado: la
+  // boleta no puede seguir descontándolo.
+  const attendance = [mark("e1", "2026-11-02"), mark("e1", "2026-11-03", "falta"), mark("e1", "2026-11-04")];
+  const requests: TimeRequest[] = [
+    {
+      id: "r1",
+      employeeId: "e1",
+      companyId: "test",
+      kind: "descanso_medico",
+      start: "2026-11-03",
+      end: "2026-11-03",
+      status: "aprobada",
+      note: "Gripe",
+      createdAt: "2026-11-02",
+    },
+  ];
+  const window = { since: "2026-11-02", until: "2026-11-04" };
+
+  const report = absencesOf(emp(), "2026-11", attendance, requests, { today: "2026-11-05", window });
+  assert.equal(report.unjustified.length, 0, "la falta aprobada ya no descuenta");
+  assert.equal(report.justified, 1);
+
+  const slip = calcPayslip(emp(), COMPANY, "2026-11", attendance, {
+    today: "2026-11-05",
+    window,
+    requests,
+  });
+  assert.equal(slip.absentDays, 0);
+  assert.equal(
+    slip.lines.some((l) => l.code === "FAL"),
+    false,
+    "no debe quedar línea de descuento por falta",
+  );
+});
+
+test("una falta sin justificación aprobada sigue descontando", () => {
+  const attendance = [mark("e1", "2026-11-02"), mark("e1", "2026-11-03", "falta")];
+  const window = { since: "2026-11-02", until: "2026-11-03" };
+  const report = absencesOf(emp(), "2026-11", attendance, [], { today: "2026-11-04", window });
+  assert.equal(report.unjustified.length, 1);
+  assert.equal(report.unjustified[0]?.reason, "falta");
+});
+
+test("attendanceSummary y el consolidado no cuentan una falta ya justificada", () => {
+  const attendance = [
+    mark("e1", "2026-11-02"),
+    mark("e1", "2026-11-03", "falta"),
+    mark("e1", "2026-11-04", "falta"),
+  ];
+  const requests: TimeRequest[] = [
+    {
+      id: "r1",
+      employeeId: "e1",
+      companyId: "test",
+      kind: "licencia",
+      start: "2026-11-03",
+      end: "2026-11-03",
+      status: "aprobada",
+      note: "Trámite",
+      createdAt: "2026-11-02",
+    },
+  ];
+  assert.equal(attendanceSummary(attendance, "2026-11", requests).falta, 1);
+  assert.equal(attendanceSummary(attendance, "2026-11").falta, 2, "sin solicitudes cuentan las dos");
+  assert.equal(generarConsolidadoMensual([emp()], attendance, "2026-11", requests)[0]?.faltas, 1);
 });

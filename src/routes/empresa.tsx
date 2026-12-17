@@ -5,7 +5,8 @@ import { NewCompanyButton } from "@/components/new-company";
 import { StatusPanel } from "@/components/status-panel";
 import { SubscriptionPanel } from "@/components/subscription-panel";
 import { Shell } from "@/components/shell";
-import { Badge, Button, Field, fieldClass, Modal, PageHeader } from "@/components/ui";
+import { Badge, Button, Empty, Field, fieldClass, Modal, PageHeader } from "@/components/ui";
+import { isCompanyAdmin } from "@/lib/hr/access";
 import { readAttachmentFile } from "@/lib/hr/attachment";
 import { COMPANY_REGIME_LABEL, INSURER_KIND_LABEL, uid } from "@/lib/hr/format";
 import { fifthCategoryParamsOf } from "@/lib/hr/fifth";
@@ -81,6 +82,18 @@ function CompanyPage() {
       ],
     });
   const removeInsurer = (id: string) => updateCompany({ insurers: insurers.filter((i) => i.id !== id) });
+
+  if (!isCompanyAdmin(viewerMode)) {
+    return (
+      <Shell>
+        <PageHeader kicker="Tu empresa" title="Configuración" />
+        <Empty
+          title="Solo Recursos Humanos"
+          lede="La configuración de la empresa y los parámetros de planilla los administra Recursos Humanos."
+        />
+      </Shell>
+    );
+  }
 
   return (
     <Shell>
